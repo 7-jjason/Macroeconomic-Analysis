@@ -20,9 +20,8 @@ library(fredr)
 source("../functions/tsibble_cansim.R")
 source("../functions/tsibble_fred.R")
 source("../functions/calculate_mode.R")
-
-# Set fredr Key
-# fredr_set_key()
+# Load API Key
+source("../Other Files/fred_api_key.R")
 ```
 
 # Data Collection and Cleaning
@@ -120,7 +119,7 @@ foreign <- all_fin |>
 
 # Plot Canadian Financial Net Flows
 
-```{r, fig.height=7, warning=FALSE}
+```{r, fig.height=7, fig.width = 10, warning=FALSE}
 ggplot() +
   geom_bar(data = mm_bonds,
            aes(x = Date - 5, y = VALUE, fill = Party),

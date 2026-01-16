@@ -1,6 +1,6 @@
 ---
 title: "yield_curve_united_states"
-output: html_document
+output: github_document
 ---
 
 # Initialization
@@ -9,21 +9,20 @@ output: html_document
 rm(list = ls())
 #dev.off(dev.list()["RStudioGD"])
 
-# Load Packages
-library(fpp3)         
-library(cansim)       
-library(fredr)         
-library(lmtest)
+# Load Packages      
+library(fredr)    
+library(tsibble)
 library(ggforce)
 library(stringr)
 library(tidyverse)
 
 # Load Functions
-source("../functions/tsibble_cansim.R")
 source("../functions/tsibble_fred.R")
 source("../functions/calculate_mode.R")
 source("../functions/max_multi_join.R")
-source("../functions/max_multi_plot.R")
+
+# Set API Key
+source("../Other Files/fred_api_key.R")
 ```
 
 # Collect and Clean Data

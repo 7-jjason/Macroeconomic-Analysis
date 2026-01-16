@@ -20,7 +20,6 @@ library(tidyverse)
 
 # Load Functions
 source("../functions/tsibble_cansim.R")
-source("../functions/tsibble_fred.R")
 source("../functions/calculate_mode.R")
 source("../functions/max_multi_join.R")
 source("../functions/max_multi_plot.R")
@@ -80,7 +79,7 @@ yield_table_c <- yield_table_c |>
 
 # Plot Yield Curve
 
-```{r, fig.height=12, warning=FALSE}
+```{r, fig.height=12, fig.width = 11, warning=FALSE}
 ggplot() +
   geom_line(
     data = yield_table_c |> filter(year %in% c(2000:2025)),

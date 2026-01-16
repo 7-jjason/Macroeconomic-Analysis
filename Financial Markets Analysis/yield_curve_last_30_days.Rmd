@@ -1,6 +1,6 @@
 ---
 title: "yield_curve_last_30days"
-output: html_document
+output: github_document
 ---
 
 # Initialization
@@ -10,17 +10,11 @@ rm(list = ls())
 #dev.off(dev.list()["RStudioGD"])
 
 # Load Packages
-library(fpp3)         
-library(cansim)       
-library(fredr)         
-library(lmtest)
 library(ggforce)
 library(stringr)
 library(tidyverse)
 
 # Load Functions
-source("../functions/tsibble_cansim.R")
-source("../functions/tsibble_fred.R")
 source("../functions/calculate_mode.R")
 source("../functions/max_multi_join.R")
 source("../functions/max_multi_plot.R")
@@ -94,7 +88,7 @@ yield_table <- jsonlite::fromJSON("https://www.bankofcanada.ca/valet/observation
 
 # Plot Yield Curve
 
-```{r, fig.width=8}
+```{r, fig.width=11}
 ggplot(
   yield_table,
   aes(
@@ -102,7 +96,8 @@ ggplot(
     y = yield,
     colour = as.factor(date),
     group = date
-  )) +
+  ),
+  alpha = 0.5) +
   geom_line(linewidth = 1) +
   geom_point(size = 1) +
   labs (

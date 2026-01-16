@@ -81,7 +81,7 @@ mapping <- canada_map |>
 ```
 
 # Plot
-```{r}
+```{r, fig.width = 11}
 # trade_by_province <- 
 ggplot(mapping) +
   geom_sf(aes(

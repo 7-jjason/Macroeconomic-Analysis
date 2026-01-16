@@ -1,6 +1,6 @@
 ---
 title: "cpi_analysis"
-output: github_document
+output: html_document
 ---
 
 # Initialize

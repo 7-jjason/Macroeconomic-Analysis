@@ -9,9 +9,8 @@ rm(list = ls())
 
 # Load Libraries
 library(tidyverse)
-library(fpp3)
+library(tsibble)
 library(cansim)
-library(fredr)
 library(ggtime)
 library(viridisLite)
 library(ggstream)
@@ -240,18 +239,18 @@ ggplot() +
                "0",
                "10")
   ) +
-  scale_x_date(
-    breaks = seq.Date(
-      from = as.Date("2024-01-01"),
-      to = as.Date("2025-08-01"),
-      by = "3 months"
-    ),
-    labels = as.character(yearmonth(seq.Date(
-      from = as.Date("2024-01-01"),
-      to = as.Date("2025-08-01"),
-      by = "3 months"
-    )))
-  ) +
+  # scale_x_date(
+  #   breaks = seq.Date(
+  #     from = as.Date("2024-01-01"),
+  #     to = as.Date("2025-08-01"),
+  #     by = "3 months"
+  #   ),
+  #   labels = as.character(yearmonth(seq.Date(
+  #     from = as.Date("2024-01-01"),
+  #     to = as.Date("2025-08-01"),
+  #     by = "3 months"
+  #   )))
+  # ) +
   theme_minimal() +
   # theme(
   #   plot.caption = element_text(colour = "darkgrey", 
@@ -272,11 +271,11 @@ ggplot() +
     fill = guide_legend(nrow = 1, 
                         byrow = T)) 
 
-ggsave("trade_bar_line_plot.pdf", 
-       plot = plotted_2, 
-       width = 16,
-       height = 9,
-       units = "in")
+# ggsave("trade_bar_line_plot.pdf", 
+#        plot = plotted_2, 
+#        width = 16,
+#        height = 9,
+#        units = "in")
 ```
 
 # Principal Trading Partners Trade Balance Line Plot
@@ -310,7 +309,7 @@ ggplot() +
   theme(plot.caption = element_text(hjust = 0),
         axis.line = element_line(colour = "darkgrey", linewidth = 0.5))
 
-ggsave("trade_balance.png", plot = trade_balance, height = 8, width = 10, units = "in")
+# ggsave("trade_balance.png", plot = trade_balance, height = 8, width = 10, units = "in")
 ```
 
 
