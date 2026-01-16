@@ -1,2 +1,0 @@
-"0","wti_d <- tsibble_fred(""DCOILWTICO"") |>    # Daily WTI Prices"
-"0","  rename(WTI = series)"

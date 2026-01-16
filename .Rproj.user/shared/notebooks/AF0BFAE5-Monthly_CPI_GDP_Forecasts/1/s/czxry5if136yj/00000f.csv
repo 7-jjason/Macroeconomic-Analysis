@@ -1,5 +1,0 @@
-"0","gdp_ratio <- full_join(gdp_m, gdp_arch, by = ""date"") |>"
-"0","  na.omit() |>"
-"0","  mutate(ratio = mean(GDP / `GDP Archived`)) |>"
-"0","  distinct(ratio) |>"
-"0","  as.numeric()"

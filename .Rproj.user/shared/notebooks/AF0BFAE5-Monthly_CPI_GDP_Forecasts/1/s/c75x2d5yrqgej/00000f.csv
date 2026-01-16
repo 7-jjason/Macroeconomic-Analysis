@@ -1,5 +1,0 @@
-"0","exch_d_splice_date <- yearmonth(min(cad_us$date))"
-"0","exch_m <- full_join(cad_us,"
-"0","                    cad_us_arch_m |> filter(date < exch_d_splice_date),"
-"0","                    by = c(""date"", "
-"0","                           ""CAD/USD Exchange Rate"" = ""CAD/USD Exchange Rate Archived""))"
