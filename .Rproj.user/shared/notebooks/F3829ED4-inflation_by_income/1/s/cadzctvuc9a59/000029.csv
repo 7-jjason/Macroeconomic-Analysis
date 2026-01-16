@@ -1,0 +1,7 @@
+"0","p32 <- p3 + "
+"0","  scale_x_date(date_breaks = ""2 months"","
+"0","               date_labels = ""%Y\n%b"","
+"0","               limits = c(as.Date(""2024-01-01""), as.Date(""2025-04-01"")),"
+"0","               expand = c(0, 0)) +"
+"0","  scale_y_continuous(limits = c(-0.5, 2.5))"
+"0","p32"

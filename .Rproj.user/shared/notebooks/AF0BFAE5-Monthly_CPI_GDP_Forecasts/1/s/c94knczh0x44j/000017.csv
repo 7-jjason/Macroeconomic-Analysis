@@ -1,0 +1,28 @@
+"0","master.mod <- model(master.est |> clean_beginning(Target),
+                    fable::VARIMA(vars(
+                      CPI,
+                      GDP,
+                      `Unemployment Rate`,
+                      # `Avg. Weekly Earnings`,
+                      # `Unit Labour Cost`,
+                      # `Term Premium`,
+                      # OMMF,
+                      # `3m T-bill`, # take out
+                      # `CC Liabilities`,
+                      # `10yr CDN Bond`,
+                      # `CAD/USD Exchange Rate`,
+                      # `Job Vacancy Rate`,
+                      # `Avg. Overtime Hours`,
+                      # Participation,
+                      Spread,
+                      `WTI Index`,
+                      # `US GDP`,
+                      Target, # target makes it jagged
+                      # `Market Cap. / Total Revenue`
+                    ) ~ 
+                      pdq(2, 0, 1)
+                    )
+)
+"
+"2","Error: object 'Target' not found
+"

@@ -1,0 +1,1024 @@
+---
+title: "cpi_analysis"
+output: html_document
+---
+
+# Initialize
+
+```{r}
+# Prepare Environment
+rm(list = ls())
+
+# Load Packages
+library(tidyverse)
+library(cansim)
+library(data.table)
+library(tsibble)
+library(stringr)
+library(ggforce)
+library(plotly)
+
+# Load Functions
+source("../functions/tsibble_cansim.R")
+source("../functions/tsibble_fred.R")
+source("../functions/calculate_mode.R")
+source("../functions/max_multi_join.R")
+source("../functions/max_multi_plot.R")
+source("../functions/nin.R")
+source("../functions/cansim_fill_vector.R")
+```
+
+# Collect Data
+I decided to use non-seasonally adjusted (nsa) CPI data, as opposed to seasonally adjusted (sa) CPI data, because nsa CPI has a wider breadth of products and product groups, greater granularity within each of those products and product groups, and because it measures the effective CPI that a consumer feels during that month, whereas sa CPI would remove seasonality, making for more meaningful period-to-period comparisons. Therefore, one could say that this prioritizes the cross-sectional comparison within each period over the time-series comparison across each period. To more accurately reflect comparisons within each period and across periods, each component series of the CPI data should be individually seasonally adjusted before joining with CPI weight data.
+```{r}
+# Non-Seasonally Adjusted CPI Data
+cpi_nonsa_raw <- get_cansim("18-10-0004-01") |>
+  dplyr::select(Date,
+                GEO,
+                `Products and product groups`,
+                val_norm,
+                UOM,
+                UOM_ID,
+                SCALAR_FACTOR,
+                VECTOR,
+                `Hierarchy for Products and product groups`) |>
+  filter(Date >= as.Date("2020-01-01"),
+         GEO == "Canada")
+
+# Load CPI Weights
+cpi_weights <- get_cansim("18-10-0007-01") |>
+  dplyr::select(
+    Date,
+    GEO,
+    `Products and product groups`,
+    `Price period of weight`,
+    `Geographic distribution of weight`,
+    val_norm,
+    UOM,
+    SCALAR_FACTOR,
+    VECTOR,
+    `Hierarchy for Products and product groups`
+  ) |>
+  filter(
+    Date >= as.Date("2020-01-01"),
+    GEO == "Canada",
+    `Price period of weight` == "Weight at basket reference period prices",
+    `Geographic distribution of weight` == "Distribution to selected geographies"
+  ) 
+```
+
+# Pull Most Granular Levels for the Data Hierarchy (4, 5 and 6)
+Given that Statistics Canada uses hierarchy levels 1-6, where 1, 2, and 3 are independent and increasingly aggregated hierarchies, while 4, 5, and 6 are non-repeating and granular products and product groups that combined create the most granular level of data. 
+```{r}
+# Levels for Weights of Smallest Product Groups
+level_wt <- c(categories_for_level(cpi_weights, 
+                                   column_name = "Products and product groups" , 
+                                   level = 4,
+                                   strict = TRUE,
+                                   remove_duplicates = TRUE),
+              categories_for_level(cpi_weights, 
+                                   column_name = "Products and product groups" , 
+                                   level = 5,
+                                   strict = TRUE,
+                                   remove_duplicates = TRUE),
+              categories_for_level(cpi_weights, 
+                                   column_name = "Products and product groups" , 
+                                   level = 6,
+                                   strict = TRUE,
+                                   remove_duplicates = TRUE))
+
+# Levels for Indexes of Smallest Product Groups
+level_check <- c(categories_for_level(cpi_weights, 
+                                      column_name = "Products and product groups" , 
+                                      level = 4,
+                                      strict = TRUE,
+                                      remove_duplicates = TRUE),
+                 categories_for_level(cpi_weights, 
+                                      column_name = "Products and product groups" , 
+                                      level = 5,
+                                      strict = TRUE,
+                                      remove_duplicates = TRUE),
+                 categories_for_level(cpi_weights, 
+                                      column_name = "Products and product groups" , 
+                                      level = 6,
+                                      strict = TRUE,
+                                      remove_duplicates = TRUE))
+```
+
+# Clean CPI Weights Data
+
+```{r}
+# Create Weights List
+weight_list <- cpi_weights |>
+  filter(`Products and product groups` %in% level_wt) |>
+  group_by(Date) |>
+  mutate(Total = sum(val_norm)) |>
+  dplyr::select(
+    Date,
+    `Products and product groups`,
+    Weight = val_norm,
+    Total,
+    VECTOR
+  ) |>
+  ungroup() |>
+  mutate(Status = is.na(`Products and product groups`),
+         Date = as.character(Date) |> 
+           # Changes Date to Date New CPI Weights Take Effect
+           str_replace_all("-07-", "-05-") |> as.Date())
+
+# Find NA Weight Names by Vector
+for (i in 1:nrow(weight_list)) {
+  if (is.na(weight_list[i, "Products and product groups"])) {
+    
+    # call vector from cansim
+    temp_df <- get_cansim_vector(as.character(weight_list[[i, "VECTOR"]])) 
+    
+    # get missing date
+    temp_date <- weight_list[[i, "Date"]]
+    
+    # change time to match start of use of CPI weight 
+    filt_df <- temp_df |>
+      mutate(`Weight Year` = case_when(
+        Date >= as.Date("2020-01-01") & Date < as.Date("2021-01-01") ~ as.Date("2020-05-01"),
+        Date >= as.Date("2021-01-01") & Date < as.Date("2022-01-01") ~ as.Date("2021-05-01"),
+        Date >= as.Date("2022-01-01") & Date < as.Date("2023-01-01") ~ as.Date("2022-05-01"),
+        Date >= as.Date("2023-01-01") & Date < as.Date("2024-01-01") ~ as.Date("2023-05-01"),
+        Date >= as.Date("2024-01-01") & Date < as.Date("2025-01-01") ~ as.Date("2024-05-01"),
+        Date >= as.Date("2025-01-01") & Date < as.Date("2026-01-01") ~ as.Date("2025-05-01"),
+        Date >= as.Date("2026-01-01") & Date < as.Date("2027-01-01") ~ as.Date("2026-05-01"),
+        TRUE ~ Date
+      )) |>
+      filter(`Weight Year` == as.Date(temp_date)) 
+    
+    # check if results exist and store
+    if (nrow(filt_df) > 0) {
+      weight_list[i, "Products and product groups"] <- as.character(filt_df$`Products and product groups`[1])
+    } else {
+      print(paste("No match found for row", i))
+    }
+    Sys.sleep(0.07)
+  }
+}
+
+# Check Changed Rows
+changed <- weight_list |>
+  filter(Status == "TRUE")
+
+# Clean Weights
+cpi_wt <- weight_list |>
+  mutate(`Products and product groups` = str_replace_all(`Products and product groups`, "[0-9=()]", ""),
+         `Products and product groups` = str_trim(`Products and product groups`),
+         `Weight Year` = Date) |>
+  dplyr::select(
+    Date,
+    `Weight Year`,
+    `Products and product groups`,
+    Weight,
+    VECTOR,
+    Status,
+    Total
+  ) |>
+  filter(Date >= as.Date("2020-05-01"))
+```
+
+# Clean Rates
+
+```{r}
+# Clean Rates
+cpi_rt <- cpi_nonsa_raw |>
+  filter(`Products and product groups` %in% level_check) |>
+  mutate(`Products and product groups` = str_replace_all(`Products and product groups`, "[0-9=()]", ""),
+         `Products and product groups` = str_trim(`Products and product groups`),
+         `Weight Year` = case_when(
+           Date >= as.Date("2020-05-01") & Date < as.Date("2021-05-01") ~ 
+             as.Date("2019-05-01"),
+           Date >= as.Date("2021-05-01") & Date < as.Date("2022-05-01") ~ 
+             as.Date("2020-05-01"),
+           Date >= as.Date("2022-05-01") & Date < as.Date("2023-05-01") ~ 
+             as.Date("2021-05-01"),
+           Date >= as.Date("2023-05-01") & Date < as.Date("2024-05-01") ~ 
+             as.Date("2022-05-01"),
+           Date >= as.Date("2024-05-01") & Date < as.Date("2025-05-01") ~ 
+             as.Date("2023-05-01"),
+           Date >= as.Date("2025-05-01") & Date < as.Date("2026-05-01") ~ 
+             as.Date("2024-05-01")
+         )) |>
+  dplyr::select(
+    Date, 
+    `Weight Year`,
+    `Products and product groups`,
+    Index = val_norm
+  ) |>
+  filter(Date >= as.Date("2020-05-01"))
+```
+
+# Map Weights to Rates
+
+```{r}
+cpi <- inner_join(cpi_rt, 
+                  cpi_wt, 
+                  by = c("Weight Year", 
+                         "Products and product groups")
+                  ) |>
+  group_by(`Products and product groups`) |>
+  mutate(`MoM Rate` = difference(log(Index), 1),
+         `YoY Rate` = difference(log(Index), 12)) |>
+  ungroup() |>
+  group_by(Date.x) |>
+  mutate(`MoM Contribution` = `MoM Rate` * Weight,
+         `YoY Contribution` = `YoY Rate` * Weight,
+         test = sum(Weight)) |>
+  # Reorder variables
+  dplyr::select(Date = Date.x,
+                `Weight Year`,
+                `Products and product groups`,
+                Weight,
+                Index,
+                `MoM Rate`,
+                `MoM Contribution`,
+                `YoY Rate`,
+                `YoY Contribution`,
+                Total,
+                Test = test,
+                Status,
+                VECTOR
+  ) |>
+  ungroup()
+```
+
+# Map Lower Level Hierarchies
+Here, the most granular level is aggregate into level three, then into level two and then into level one, such that CPI rates and weights are now mapped across each level of the Statistics Canada hierarchies. Alternatively, I could have mapped CPI weights and rates directly at the less granular levels; however, I opted for the aggregation method because both methods would have equivalent mapping structures, but direct mapping requires - actually, direct mapping may be easier here  - also recheck levels 4,5 and 6 being together bc we shouldn't have fresh of frozen beef and fresh or frozen beef components, but we do.
+```{r}
+cpi <- cpi|>
+  mutate(
+    # Map Level 4 to Level 3 
+    `Level 3 Products and product groups` = case_when(
+
+      `Products and product groups` %in% c(
+        "Fresh or frozen meat excluding poultry",
+        "Fresh or frozen beef", 
+        "Fresh or frozen pork", 
+        "Other fresh or frozen meat excluding poultry",
+        "Fresh or frozen poultry", 
+        "Fresh or frozen chicken", 
+        "Other fresh or frozen poultry",
+        "Processed meat", 
+        "Ham and bacon",
+        "Other processed meat", 
+        "Bacon", 
+        "Ham excluding deli ham",
+        "Fresh or frozen beef hip cuts", 
+        "Fresh or frozen beef loin cuts",
+        "Fresh or frozen beef rib cuts", 
+        "Fresh or frozen beef chuck cuts",
+        "Fresh stewing beef", 
+        "Fresh or frozen ground beef", 
+        "Other fresh or frozen beef",
+        "Fresh or frozen pork loin cuts",
+        "Fresh or frozen pork shoulder cuts", 
+        "Other fresh or frozen pork",
+        "Fresh or frozen chicken breasts", 
+        "Fresh or frozen chicken thighs",
+        "Fresh or frozen chicken drumsticks", 
+        "Fresh or frozen whole chicken",
+        "Other fresh or frozen chicken") ~ "Meat",
+      
+      `Products and product groups` %in% c(
+        "Fish", 
+        "Fresh or frozen fish including portions and fish sticks",
+        "Canned and other preserved fish", 
+        "Seafood and other marine products",
+        "Canned salmon", 
+        "Canned tuna", 
+        "Shrimps and prawns", 
+        "Other shellfish") ~ "Fish, seafood and other marine products",
+      
+      `Products and product groups` %in% c(
+        "Dairy products", 
+        "Fresh milk", 
+        "Butter",
+        "Cheese",
+        "Ice cream and related products", 
+        "Other dairy products", 
+        "Eggs",
+        "Whole milk", 
+        "Low-fat milk", 
+        "Cheddar cheese", 
+        "Processed cheese",
+        "Unripened or fresh cheese", 
+        "Mozzarella cheese") ~ "Dairy products and eggs",
+      
+      `Products and product groups` %in% c(
+        "Bakery products", 
+        "Bread, rolls and buns", 
+        "Cookies and crackers",
+        "Other bakery products", 
+        "Cereal products excluding baby food",
+        "Rice and rice-based mixes", 
+        "Breakfast cereal and other cereal products excluding baby food",
+        "Pasta products", 
+        "Flour and flour-based mixes", 
+        "Dry or fresh pasta",
+        "Pasta mixes") ~ "Bakery and cereal products (excluding baby food)",
+      
+      `Products and product groups` %in% c(
+        "Fresh fruit", 
+        "Apples", 
+        "Oranges", 
+        "Bananas", 
+        "Other fresh fruit",
+         "Preserved fruit and fruit preparations", 
+        "Fruit juices",
+        "Other preserved fruit and fruit preparations", 
+        "Nuts and seeds",
+        "Canned fruit",
+        "Jam, jelly and other preserves", 
+        "Dried and dehydrated fruit",
+        "Frozen fruit", 
+        "Citrus excluding oranges",
+        "Grapes", 
+        "Berries including cherries") ~ "Fruit, fruit preparations and nuts",
+      
+      `Products and product groups` %in% c(
+        "Fresh vegetables", 
+        "Potatoes", 
+        "Tomatoes", 
+        "Lettuce",
+        "Other fresh vegetables", 
+        "Preserved vegetables and vegetable preparations",
+        "Frozen and dried vegetables", 
+        "Canned vegetables and other vegetable preparations",
+        "Carrots", 
+        "Onions", 
+        "Peppers", 
+        "Cucumber",
+        "Mushrooms") ~ "Vegetables and vegetable preparations",
+      
+      `Products and product groups` %in% c(
+        "Sugar and confectionery", 
+        "Sugar and syrup", 
+        "Confectionery",
+        "Edible fats and oils", 
+        "Margarine", 
+        "Other edible fats and oils",
+        "Coffee and tea", 
+        "Coffee",
+        "Tea", 
+        "Condiments, spices and vinegars",
+        "Other food preparations", 
+        "Soup", 
+        "Baby foods", 
+        "Frozen food preparations",
+        "All other food preparations", 
+        "Non-alcoholic beverages",
+        "Roasted or ground coffee", 
+        "Instant and other coffee",
+        "Canned infant or junior foods", 
+        "Infant formula", 
+        "Nut butter",
+        "Potato chips and other snack products n.e.c.",
+        "All other miscellaneous food preparations") ~ "Other food products and non-alcoholic beverages",
+      
+      # Food purchased from restaurants (not in level 4 list but in level 3)
+      `Products and product groups` == "Food purchased from table-service restaurants" ~ "Food purchased from table-service restaurants",
+      `Products and product groups` == "Food purchased from fast food and take-out restaurants" ~ "Food purchased from fast food and take-out restaurants",
+      `Products and product groups` == "Food purchased from cafeterias and other restaurants" ~ "Food purchased from cafeterias and other restaurants",
+
+      `Products and product groups` == "Rent" ~ "Rent",
+      
+      `Products and product groups` == "Tenants' insurance premiums" ~ "Tenants' insurance premiums",
+      
+      `Products and product groups` == "Tenants' maintenance, repairs and other expenses" ~ "Tenants' maintenance, repairs and other expenses",
+      
+      `Products and product groups` == "Mortgage interest cost" ~ "Mortgage interest cost",
+      
+      `Products and product groups` == "Homeowners' replacement cost" ~ "Homeowners' replacement cost",
+      
+      `Products and product groups` == "Property taxes and other special charges" ~ "Property taxes and other special charges",
+      
+      `Products and product groups` == "Homeowners' home and mortgage insurance" ~ "Homeowners' home and mortgage insurance",
+      
+      `Products and product groups` == "Homeowners' maintenance and repairs" ~ "Homeowners' maintenance and repairs",
+      
+      `Products and product groups` == "Other owned accommodation expenses" ~ "Other owned accommodation expenses",
+      
+      `Products and product groups` == "Electricity" ~ "Electricity",
+      
+      `Products and product groups` == "Water" ~ "Water",
+      
+      `Products and product groups` == "Natural gas" ~ "Natural gas",
+      
+      `Products and product groups` == "Fuel oil and other fuels" ~ "Fuel oil and other fuels",
+      
+      `Products and product groups` %in% c(
+        "Telephone services", 
+        "Cellular services", 
+        "Postal and other communications services", 
+        "Internet access services",
+        "Telephone equipment") ~ "Communications",
+      
+      `Products and product groups` %in% c(
+        "Child care services", 
+        "Housekeeping services") ~ "Child care and housekeeping services",
+      
+      `Products and product groups` %in% c(
+        "Detergents and soaps other than personal care", 
+        "Other household cleaning products", 
+        "Laundry detergents and soaps",
+        "Detergents and rinse agents for dish washing",
+        "Household cleaning and polishing products",
+        "Bleach and other household chemical products",
+        "Fabric softener") ~ "Household cleaning products",
+      
+      `Products and product groups` %in% c(
+        "Paper supplies", 
+        "Plastic and aluminum foil supplies",
+        "Household paper supplies", 
+        "Stationery") ~ "Paper, plastic and aluminum foil supplies",
+      
+      `Products and product groups` %in% c(
+        "Pet food and supplies", 
+        "Seeds, plants and cut flowers",
+        "Other horticultural goods", 
+        "Other household supplies",
+        "Other household services", 
+        "Financial services") ~ "Other household goods and services",
+      
+      `Products and product groups` %in% c(
+        "Furniture", "Upholstered furniture", 
+        "Wooden furniture",
+        "Other furniture", 
+        "Household textiles", 
+        "Window coverings",
+        "Bedding and other household textiles") ~ "Furniture and household textiles",
+      
+      `Products and product groups` %in% c(
+        "Household appliances", 
+        "Cooking appliances", 
+        "Refrigerators and freezers",
+        "Laundry and dishwashing appliances",
+        "Other household appliances",
+        "Non-electric kitchen utensils, tableware and cookware",
+        "Tools and other household equipment",
+        "Household tools including lawn, garden and snow removal equipment",
+        "Other household equipment") ~ "Household equipment",
+      
+      `Products and product groups` == "Services related to household furnishings and equipment" ~ "Services related to household furnishings and equipment",
+      
+      `Products and product groups` == "Other household furnishings and equipment" ~ "Other household furnishings and equipment",
+      
+      `Products and product groups` == "Women's clothing" ~ "Women's clothing",
+      
+      `Products and product groups` == "Men's clothing" ~ "Men's clothing",
+      
+      `Products and product groups` == "Children's clothing" ~ "Children's clothing",
+      
+      `Products and product groups` == "Women's footwear (excluding athletic)" ~ "Women's footwear (excluding athletic)",
+      
+      `Products and product groups` == "Men's footwear (excluding athletic)" ~ "Men's footwear (excluding athletic)",
+      
+      `Products and product groups` == "Children's footwear (excluding athletic)" ~ "Children's footwear (excluding athletic)",
+      
+      `Products and product groups` == "Athletic footwear" ~ "Athletic footwear",
+      
+      `Products and product groups` == "Clothing accessories" ~ "Clothing accessories",
+      
+      `Products and product groups` == "Watches" ~ "Watches",
+      
+      `Products and product groups` == "Jewellery" ~ "Jewellery",
+      
+      `Products and product groups` %in% c(
+        "Purchase and leasing of passenger vehicles",
+        "Purchase of passenger vehicles",
+        "Leasing of passenger vehicles",
+        "Rental of passenger vehicles", 
+        "Purchase of new passenger vehicles",
+        "Purchase of used passenger vehicles") ~ "Purchase, leasing and rental of passenger vehicles",
+      
+      `Products and product groups` %in% c(
+        "Gasoline", 
+        "Passenger vehicle parts, maintenance and repairs",
+        "Passenger vehicle parts, accessories and supplies",
+        "Passenger vehicle maintenance and repair services",
+        "Other passenger vehicle operating expenses",
+        "Passenger vehicle insurance premiums",
+        "Passenger vehicle registration fees", 
+        "Drivers' licences",
+        "Parking fees", 
+        "All other passenger vehicle operating expenses") ~ "Operation of passenger vehicles",
+      
+      `Products and product groups` %in% c(
+        "City bus and subway transportation",
+        "Taxi and other local and commuter transportation services") ~ "Local and commuter transportation",
+      
+      `Products and product groups` %in% c(
+        "Air transportation",
+        "Rail, highway bus and other inter-city transportation") ~ "Inter-city transportation",
+      
+      `Products and product groups` == "Other public transportation" ~ "Other public transportation",
+      
+      `Products and product groups` %in% c(
+        "Medicinal and pharmaceutical products",
+        "Prescribed medicines excluding medicinal cannabis",
+        "Medicinal cannabis", 
+        "Non-prescribed medicines",
+        "Eye care goods", 
+        "Other health care goods") ~ "Health care goods",
+      
+      `Products and product groups` %in% c(
+        "Eye care services", 
+        "Dental care services",
+        "Other health care services") ~ "Health care services",
+      
+      `Products and product groups` %in% c(
+        "Personal soap", 
+        "Toiletry items and cosmetics",
+        "Oral-hygiene products", 
+        "Other personal care supplies and equipment") ~ "Personal care supplies and equipment",
+      
+      `Products and product groups` == "Personal care services" ~ "Personal care services",
+      
+      `Products and product groups` %in% c(
+        "Sporting and exercise equipment",
+        "Toys, games excluding video games and hobby supplies",
+        "Digital computing equipment and devices",
+        "Computer equipment, software and supplies",
+        "Multipurpose digital devices", 
+        "Photographic equipment and supplies",
+        "Other recreational equipment", 
+        "Recreational services") ~ "Recreational equipment and services (excluding recreational vehicles)",
+      
+      `Products and product groups` %in% c(
+        "Purchase of recreational vehicles and outboard motors",
+        "Operation of recreational vehicles",
+        "Fuel, parts and accessories for recreational vehicles",
+        "Insurance, licences and other services for recreational vehicles") ~ "Purchase and operation of recreational vehicles",
+      
+      `Products and product groups` %in% c(
+        "Audio equipment", 
+        "Video equipment",
+        "Purchase of digital media") ~ "Home entertainment equipment, parts and services",
+      
+      `Products and product groups` %in% c(
+        "Traveller accommodation", 
+        "Travel tours") ~ "Travel services",
+      
+      `Products and product groups` %in% c(
+        "Spectator entertainment excluding video and audio subscription services",
+        "Video and audio subscription services",
+        "Use of recreational facilities and services") ~ "Other cultural and recreational services",
+      
+      `Products and product groups` %in% c(
+        "Tuition fees", 
+        "School textbooks and supplies",
+        "Other lessons, courses and education services") ~ "Education",
+      
+      `Products and product groups` %in% c(
+        "Newspapers", 
+        "Magazines and periodicals",
+        "Books and reading material excluding textbooks") ~ "Reading material (excluding textbooks)",
+      
+      `Products and product groups` %in% c(
+        "Beer served in licensed establishments",
+        "Wine served in licensed establishments",
+        "Liquor served in licensed establishments") ~ "Alcoholic beverages served in licensed establishments",
+      
+      `Products and product groups` %in% c(
+        "Beer purchased from stores", 
+        "Wine purchased from stores",
+        "Liquor purchased from stores") ~ "Alcoholic beverages purchased from stores",
+      
+      `Products and product groups` == "Cigarettes" ~ "Cigarettes",
+      
+      `Products and product groups` == "Other tobacco products and smokers' supplies" ~ "Other tobacco products and smokers' supplies",
+      
+      TRUE ~ NA_character_
+    ),
+    
+    # Map Level 3 to Level 2
+    # missing recreational cannabis and clothing material, notions and services (2)
+    `Level 2 Products and product groups` = case_when(
+      
+      `Level 3 Products and product groups` %in% c(
+        "Meat", 
+        "Fish, seafood and other marine products", 
+        "Dairy products and eggs", 
+        "Bakery and cereal products (excluding baby food)",
+        "Fruit, fruit preparations and nuts", 
+        "Vegetables and vegetable preparations",
+        "Other food products and non-alcoholic beverages") ~ "Food purchased from stores",
+      
+      `Level 3 Products and product groups` %in% c(
+        "Food purchased from table-service restaurants",
+        "Food purchased from fast food and take-out restaurants",
+        "Food purchased from cafeterias and other restaurants") ~ "Food purchased from restaurants",
+      
+      `Level 3 Products and product groups` %in% c(
+        "Rent", 
+        "Tenants' insurance premiums",
+        "Tenants' maintenance, repairs and other expenses") ~ "Rented accommodation",
+      
+      `Level 3 Products and product groups` %in% c(
+        "Mortgage interest cost", 
+        "Homeowners' replacement cost",
+        "Property taxes and other special charges", 
+        "Homeowners' home and mortgage insurance",
+        "Homeowners' maintenance and repairs", 
+        "Other owned accommodation expenses") ~ "Owned accommodation",
+      
+      `Level 3 Products and product groups` %in% c(
+        "Electricity", 
+        "Water", 
+        "Natural gas",
+        "Fuel oil and other fuels") ~ "Water, fuel and electricity",
+      
+      `Level 3 Products and product groups` %in% c(
+        "Communications", 
+        "Child care and housekeeping services",
+        "Household cleaning products", 
+        "Paper, plastic and aluminum foil supplies",
+        "Other household goods and services") ~ "Household operations",
+      
+      `Level 3 Products and product groups` %in% c(
+        "Furniture and household textiles",
+        "Household equipment",
+        "Services related to household furnishings and equipment",
+        "Other household furnishings and equipment") ~ "Household furnishings and equipment",
+      
+      `Level 3 Products and product groups` %in% c(
+        "Women's clothing",
+        "Men's clothing", 
+        "Children's clothing") ~ "Clothing",
+      
+      `Level 3 Products and product groups` %in% c(
+        "Women's footwear (excluding athletic)", 
+        "Men's footwear (excluding athletic)",
+        "Children's footwear (excluding athletic)", 
+        "Athletic footwear") ~ "Footwear",
+      
+      `Level 3 Products and product groups` %in% c(
+        "Clothing accessories", 
+        "Watches", 
+        "Jewellery") ~ "Clothing accessories, watches and jewellery",
+      
+      `Level 3 Products and product groups` %in% c(
+        "Purchase, leasing and rental of passenger vehicles",
+        "Operation of passenger vehicles") ~ "Private transportation",
+      
+      `Level 3 Products and product groups` %in% c(
+        "Local and commuter transportation", 
+        "Inter-city transportation",
+        "Other public transportation") ~ "Public transportation",
+      
+      `Level 3 Products and product groups` %in% c(
+        "Health care goods", 
+        "Health care services") ~ "Health care",
+      
+      `Level 3 Products and product groups` %in% c(
+        "Personal care supplies and equipment",
+        "Personal care services") ~ "Personal care",
+      
+      `Level 3 Products and product groups` %in% c(
+        "Recreational equipment and services (excluding recreational vehicles)",
+        "Purchase and operation of recreational vehicles",
+        "Home entertainment equipment, parts and services",
+        "Travel services", 
+        "Other cultural and recreational services") ~ "Recreation",
+      
+      `Level 3 Products and product groups` %in% c(
+        "Education", 
+        "Reading material (excluding textbooks)") ~ "Education and reading",
+      
+      `Level 3 Products and product groups` %in% c(
+        "Alcoholic beverages served in licensed establishments",
+        "Alcoholic beverages purchased from stores") ~ "Alcoholic beverages",
+      
+      `Level 3 Products and product groups` %in% c(
+        "Cigarettes", 
+        "Other tobacco products and smokers' supplies") ~ "Tobacco products and smokers' supplies",
+      
+      TRUE ~ NA_character_
+    ),
+    
+    # Map Level 2 to Level 1
+    `Level 1 Products and product groups` = case_when(
+      `Level 2 Products and product groups` %in% c(
+        "Food purchased from stores", 
+        "Food purchased from restaurants"
+        ) ~ "Food",
+      
+      `Level 2 Products and product groups` %in% c(
+        "Rented accommodation", 
+        "Owned accommodation", 
+        "Water, fuel and electricity"
+        ) ~ "Shelter",
+      
+      `Level 2 Products and product groups` %in% c(
+        "Household operations", 
+        "Household furnishings and equipment") ~ "Household operations, furnishings and equipment",
+      
+      `Level 2 Products and product groups` %in% c(
+        "Clothing", 
+        "Footwear", 
+        "Clothing accessories, watches and jewellery",
+        "Clothing material, notions and services") ~ "Clothing and footwear",
+      
+      `Level 2 Products and product groups` %in% c(
+        "Private transportation", 
+        "Public transportation") ~ "Transportation",
+      
+      `Level 2 Products and product groups` %in% c(
+        "Health care", 
+        "Personal care") ~ "Health and personal care",
+      
+      `Level 2 Products and product groups` %in% c(
+        "Recreation", 
+        "Education and reading") ~ "Recreation, education and reading",
+      
+      `Level 2 Products and product groups` %in% c(
+        "Alcoholic beverages", 
+        "Tobacco products and smokers' supplies",
+        "Recreational cannabis") ~ "Alcoholic beverages, tobacco products and recreational cannabis",
+      
+      TRUE ~ NA_character_
+    ),
+    
+    # Map Durability Type of Goods
+    `Durability Type` = case_when(
+      `Products and product groups` %in% c(
+        "Furniture", 
+        "Upholstered furniture", 
+        "Wooden furniture", 
+        "Other furniture",
+        "Household appliances", 
+        "Cooking appliances", 
+        "Refrigerators and freezers",
+        "Laundry and dishwashing appliances", 
+        "Other household appliances",
+        "Purchase and leasing of passenger vehicles", 
+        "Purchase of passenger vehicles",
+        "Purchase of new passenger vehicles",
+        "Purchase of used passenger vehicles",
+        "Digital computing equipment and devices", 
+        "Computer equipment, software and supplies",
+        "Multipurpose digital devices", 
+        "Audio equipment", 
+        "Video equipment",
+        "Purchase of recreational vehicles and outboard motors",
+        "Sporting and exercise equipment", 
+        "Photographic equipment and supplies",
+        "Other recreational equipment", 
+        "Watches", 
+        "Jewellery",
+        "Non-electric kitchen utensils, tableware and cookware",
+        "Tools and other household equipment",
+        "Household tools including lawn, garden and snow removal equipment",
+        "Other household equipment") ~ "Durable Goods",
+      
+      `Products and product groups` %in% c(
+        "Household textiles", 
+        "Window coverings",
+        "Bedding and other household textiles",
+        "Women's clothing", 
+        "Men's clothing",
+        "Children's clothing",
+        "Women's footwear (excluding athletic)", 
+        "Men's footwear (excluding athletic)",
+        "Children's footwear (excluding athletic)",
+        "Athletic footwear",
+        "Clothing accessories", 
+        "Toys, games excluding video games and hobby supplies",
+        "School textbooks and supplies", 
+        "Books and reading material excluding textbooks") ~ "Semi-Durable Goods",
+    
+      `Level 1 Products and product groups` == "Food" ~ "Non-Durable Goods",
+      
+      `Products and product groups` %in% c(
+        "Detergents and soaps other than personal care", 
+        "Other household cleaning products",
+        "Paper supplies", 
+        "Plastic and aluminum foil supplies", 
+        "Pet food and supplies",
+        "Seeds, plants and cut flowers",
+        "Other horticultural goods", 
+        "Other household supplies",
+        "Laundry detergents and soaps", 
+        "Detergents and rinse agents for dish washing",
+        "Household cleaning and polishing products", 
+        "Bleach and other household chemical products",
+        "Fabric softener", 
+        "Household paper supplies", 
+        "Stationery",
+        "Personal soap", 
+        "Toiletry items and cosmetics", 
+        "Oral-hygiene products",
+        "Other personal care supplies and equipment",
+        "Medicinal and pharmaceutical products", 
+        "Prescribed medicines excluding medicinal cannabis",
+        "Medicinal cannabis", 
+        "Non-prescribed medicines", 
+        "Eye care goods", 
+        "Other health care goods",
+        "Gasoline", 
+        "Passenger vehicle parts, accessories and supplies",
+        "Fuel, parts and accessories for recreational vehicles",
+        "Newspapers", 
+        "Magazines and periodicals",
+        "Beer served in licensed establishments", 
+        "Wine served in licensed establishments",
+        "Liquor served in licensed establishments", 
+        "Beer purchased from stores",
+        "Wine purchased from stores", 
+        "Liquor purchased from stores",
+        "Cigarettes", 
+        "Other tobacco products and smokers' supplies",
+        "Purchase of digital media", 
+        "Telephone equipment") ~ "Non-Durable Goods",
+      
+      TRUE ~ NA_character_
+    ),
+    
+    # Map Level 4 to Level 0
+    `All-items` = case_when(
+      !is.na(`Level 1 Products and product groups`) ~ "All-items",
+      TRUE ~ NA_character_
+    ),
+    
+    # Map all-item variations
+    `All-items excluding food` = case_when(
+      `Level 1 Products and product groups` == "Food" ~ "Food",
+      TRUE ~ "All-items excluding food"
+    ),
+    
+    Energy = case_when(
+      `Level 3 Products and product groups` %in% c(
+        "Electricity",
+        "Natural gas",
+        "Fuel oil and other fuels"
+      ) ~ "Energy",
+      TRUE ~ "Other"
+    ),
+    
+    `All-items excluding food and energy` = case_when(
+      `Level 1 Products and product groups` != "Food" & 
+        `Level 3 Products and product groups` != "Energy" ~ "All-items excluding food and energy",
+      TRUE ~ "Food and Energy"
+      ),
+    
+    `All-items excluding mortgage interest cost` = case_when(
+      `Level 3 Products and product groups` == "Mortgage interest cost" ~ "Mortgage interest cost",
+      TRUE ~ "All-items excluding mortgage interest cost"
+    ),
+    
+    `All items excluding alcoholic beverages, tobacco products and smoker's supplies and recreational cannabis` = case_when(
+      `Level 1 Products and product groups` == "Alcoholic beverages, tobacco products and recreational cannabis" ~ 
+        "Alcoholic beverages, tobacco products and smoker's supplies and recreational cannabis",
+      TRUE ~ "All-items excluding alcoholic beverages, tobacco products and smoker's supplies and recreational cannabis"
+    ),
+    
+    `All-items excluding shelter` = case_when(
+      `Level 1 Products and product groups` == "Shelter" ~ "Shelter",
+      TRUE ~ "All-items excluding shelter"
+    ),
+    
+    `All-items excluding gasoline` = case_when(
+      `Products and product groups` == "Gasoline" ~ "Gasoline",
+      TRUE ~ "All-items excluding gasoline"
+    ),
+    
+    `Private transportation excluding gasoline` = case_when(
+      `Level 2 Products and product groups` == "Private transportation" &
+        `Products and product groups` != "Gasoline" ~ "Private transportation excluding gasoline",
+      TRUE ~ "Other"
+    ),
+    
+    `Fresh fruit and vegetables` = case_when(
+      `Level 3 Products and product groups` %in% c(
+        "Fruit, fruit preparations and nuts",                                   
+        "Vegetables and vegetable preparations"
+      ) ~ "Fresh fruit and vegetables",
+      TRUE ~ "Other"
+    ),
+    
+    `Goods or Services` = case_when(
+      `Durability Type` %in% c("Durable Goods", "Semi-Durable Goods", "Non-Durable Goods" ~ "Goods") ~ "Goods",
+      TRUE ~ "Services"
+    )
+  )
+```
+
+# Plot Durable, Semi-Durable, and Non-Durable Goods Inflation Boxplots
+
+```{r}
+p <- ggplot() +
+  geom_boxplot(
+    data = cpi |> filter(Date >= as.Date("2022-05-01")),
+    aes(
+      x = Date,
+      y = `YoY Rate`,
+      group = Date
+    )
+  ) +
+  scale_x_date(
+    date_breaks = "3 months",
+    date_labels = "%Y %b"
+  ) +
+  theme(
+    axis.text.x = element_text(angle = 90, vjust = 0.5)
+  ) +
+  facet_wrap(~ `Durability Type`,
+             scale = "free_y")
+
+p
+
+# ggsave("../output/goods_boxplots.pdf",
+#        plot = p,
+#        width = 11,
+#        height = 8.5)
+```
+
+# Plot Boxplots for Each Product/Product Group in Hierarchy Level 3
+The code below iterates and prints box-plots of each product/product group in hierarchy level 3 onto a pdf.
+```{r}
+pages <- ceiling(n_distinct(cpi$`Level 3 Products and product groups`) / 2)
+
+# start building pdf
+# pdf('../output/cpi_level_3_boxplots.pdf',
+#     width = 11,
+#     height = 8.5)
+
+for (plot in 1:pages) {
+  q <- ggplot() +
+    geom_boxplot(
+      data = cpi |> filter(Date >= as.Date("2022-05-01")),
+      aes(
+        x = Date,
+        y = `YoY Rate`,
+        group = Date
+      )
+    ) +
+    scale_x_date(
+      date_breaks = "3 months",
+      date_labels = "%Y\n%b"
+    ) +
+    facet_wrap_paginate(~ `Level 3 Products and product groups`,
+                        scale = "free_y",
+                        ncol = 1,
+                        nrow = 2,
+                        page = plot)
+  print(q)
+}
+
+# dev.off()
+```
+
+# Plot CPI Heatmap
+
+```{r}
+g <- ggplot() +
+  geom_tile(
+    data = cpi  |> filter(Date >= as.Date("2022-05-01")),
+    aes(
+      x = Date,
+      y = `Products and product groups`,
+      fill = `YoY Rate`
+    ),
+    height = 1,
+    width = 31
+  ) +
+  scale_x_date(
+    date_breaks = "1 months",
+    date_labels = "%Y\n%b",
+    expand = c(0,0)
+  ) +
+  scale_fill_viridis_c() +
+  labs(
+    title = "Canadian CPI by Products and Product Groups\n(Year-on-Year Percent Change)",
+    x = "",
+    y = ""
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.y = element_text(size = 2),
+    axis.text.x = element_text(size = 2),
+    plot.title = element_text(size = 10),
+    legend.key.height = unit(1, "cm"),
+    legend.title = element_blank()
+  ) 
+
+# ggsave("../output/cpi_heatmap.pdf",
+#        plot = g,
+#        width = 11,
+#        height = 14)
+
+g
+```
+
+# Plot an Interactive Graph
+
+```{r}
+ggplotly(p = g,
+         height = 900,
+         width = 800)
+```
+

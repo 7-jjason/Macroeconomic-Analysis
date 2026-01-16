@@ -1,0 +1,5 @@
+"0","exch_m <- change_freq(exch_d, date, exch, 12, ""mode"")"
+"0","threemonth_m <- change_freq(threemonth_d, date, threemonth, 12, ""mode"")"
+"0","twoyear_m <- change_freq(twoyear_d, date, twoyear, 12, ""mode"")"
+"0","tenyear_m <- change_freq(tenyear_d, date, tenyear, 12, ""mode"")"
+"0","ommf_m <- change_freq(ommf_d, date, ommf, 12, ""mode"")"

@@ -1,0 +1,4 @@
+"0","# Household Spending by Income Quintile (Statistics Canada)"
+"0","spend_wt <- get_cansim(""36-10-0663-01"")"
+"0","# Inflation Rates (Statistics Canada)"
+"0","cpi <- get_cansim(""18-10-0004-01"")"

@@ -1,0 +1,2 @@
+"0",""
+"0","autoplot(PACF(master_raw, vars = `3m T-bill`))"

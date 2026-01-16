@@ -1,0 +1,5 @@
+"0","yield_spread <- full_join(three_month, ten_year) |>"
+"0","  mutate(Spread = `10yr CDN Bond` - `3m T-bill`) |>"
+"0","  dplyr::select(date, Spread)"
+"0",""
+"0","wti <- mutate(wti, `WTI Index` = WTI / head(WTI, 1) * 100)"

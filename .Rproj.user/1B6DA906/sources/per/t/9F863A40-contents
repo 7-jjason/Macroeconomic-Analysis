@@ -1,0 +1,1216 @@
+---
+title: "Monthly_CPI_GDP_Forecasts"
+output: html_document
+---
+
+# Notes 
+(1) Execute sections 1-12 once. In section 13, execute one scenario at a time,
+    and for each scenario iterate its forecast and store in the respective
+    objects in section 14.
+
+(2) If any StatCan vectors for financial variables are throwing errors when
+    called, uncomment the finance variable and corresponding variables, and
+    comment out the vectors that aren't working. Then execute those
+    uncommented lines.
+
+(3) Be careful, it's fragile.
+
+(4) To-Do:
+    i) derive forecasted data from historical data where: wti and us gdp
+       increased and decreased together, historical target values, and
+       what wti, us gdp, target rate, and market cap. / total revenue are
+       in "normal" times. - normal times could be the VAR forecast as it
+       reverts to the mean.
+
+# Initialize 
+```{r}
+# Clear Environment
+rm(list = ls())
+# dev.off(dev.list()["RStudioGD"])
+
+set.seed(seed = 142893)
+
+# Load Packages
+library(fpp3)         
+library(cansim)       # Get data from StatsCan
+library(fredr)        # Get data from FRED
+library(lmtest)
+library(ggforce)
+library(stringr)
+library(tidyverse)
+library(fable)
+library(tempdisagg)
+library(readxl)
+library(MTS)
+# library(vars)
+
+# Load Functions
+source("../Functions/tsibble_cansim.R")
+source("../Functions/tsibble_fred.R")
+source("../Functions/calculate_mode.R")
+source("../Functions/max_multi_join.R")
+source("../Functions/max_multi_plot.R")
+source("../Functions/max_forecast_iteration.R")
+source("../Functions/fillGaps.R")
+source("../Functions/change_freq.R")
+source("../Functions/clean_beginning_v2.R")
+source("../Functions/clean_end_v2.R")
+```
+
+# Collect Data
+## Statistics Canada
+```{r}
+gdp_m <- tsibble_cansim("v65201210", name = "GDP") # Monthly Canadian real GDP at Basic Prices
+
+gdp_arch <- tsibble_cansim("v2036138", name = "GDP Archived")
+
+ur <- tsibble_cansim("v2062815", name = "Unemployment Rate") # Monthly Unemployment Rate
+
+cpi <- tsibble_cansim("v41690914", name = "CPI")  # Monthly CPI Total (seasonally adj.)
+
+three_month_w <- tsibble_cansim("v80691323", name = "3m T-bill") 
+
+one_year_w <- tsibble_cansim("v80691346", name = "1yr T-bill")
+
+ten_year_w <- tsibble_cansim("v80691326", name = "10yr CDN Bond") 
+
+cad_us_d <- tsibble_cansim("v111666248", name = "CAD/USD Exchange Rate") |>
+  mutate(`CAD/USD Exchange Rate` = 1/`CAD/USD Exchange Rate`) 
+
+cad_us_arch_m <- tsibble_cansim("v37432", name = "CAD/USD Exchange Rate Archived") |> 
+  mutate(`CAD/USD Exchange Rate Archived` = 1/`CAD/USD Exchange Rate Archived`) 
+
+overnight_d <- tsibble_cansim("v39050", name = "OMMF") 
+
+policy_target_d <- tsibble_cansim("v39079", name = "Target")
+
+# In case overnight_d or policy_target_d fail (happens at night)
+# finance <- get_cansim("10-10-0139-01")
+# overnight_d <- finance |>
+#   filter(VECTOR == "v39050") |>
+#   select(date = Date, OMMF = VALUE) |>
+#   as_tsibble()
+# policy_target_d <- finance |>
+#   filter(VECTOR == "v39079") |>
+#   select(date = Date, Target = VALUE) |>
+#   as_tsibble()
+```
+
+## Capital IQ 
+```{r}
+us_gdp <- read_excel('Data/monthly_us_gdp_capital_iq.xlsx',
+                     sheet = "Data") |>
+  select(
+    date = `...1`,
+    `US GDP` = `Monthly Real GDP Index`
+  ) |>
+  mutate(date = ym(date),
+         date = yearmonth(date),
+         # `Monthly Real GDP Index` = difference(log(`Monthly Real GDP Index`), 12)
+         ) |>
+  as_tsibble() |>
+  na.omit()
+```
+
+## FRED 
+```{r}
+wti_d <- tsibble_fred("DCOILWTICO") |>    # Daily WTI Prices
+  rename(WTI = series)
+```
+
+# Forecasted Data (FRED; EIA)
+```{r}
+# U.S. Federal Open Market Committee and Federal Reserve Bank of St. Louis, FOMC Summary of Economic Projections for the Growth Rate of Real Gross Domestic Product, Median [GDPC1MD], retrieved from FRED, Federal Reserve Bank of St. Louis; https://fred.stlouisfed.org/series/GDPC1MD, October 23, 2025. 
+us_gdp_fc_a <- tsibble_fred("GDPC1MD") |>
+  rename(`US GDP` = series)
+
+### CSV From EIA - Forecasted WTI ###
+
+# US Energy Information Administration
+# https://www.eia.gov/outlooks/steo/data/browser/#/?v=8&f=M&s=0&ctype=linechart&maptype=0
+wti_fc <- read.csv('Data/West_Texas_Intermediate_Crude_Oil_Spot_Price.csv',
+                     col.names = c("date", "WTI Spot Price")) |>
+  mutate(date = as.Date(paste0("01 ", date), format = "%d %b %Y"),
+         id = row_number()) |>
+  na.omit() |>
+  filter(date >= as.Date("2025-07-01")) |>
+  arrange(desc(id)) |>
+  dplyr::select(date, WTI = WTI.Spot.Price)
+```
+
+# Check for Gaps and Fill 
+```{r}
+wti_d <- fillGaps(wti_d)
+policy_target_d <- fillGaps(policy_target_d)
+cad_us_d <- cad_us_d |>
+  filter(`CAD/USD Exchange Rate` != "Inf") |>
+  fillGaps()
+```
+
+# Transform Frequency 
+```{r}
+# Daily to Monthly
+overnight <- change_freq(overnight_d, date, OMMF, 12, "mode")
+policy_target <- change_freq(policy_target_d, date, Target, 12, "mode")
+wti <- change_freq(wti_d, date, WTI, 12, "mode") 
+cad_us <- change_freq(cad_us_d, date, `CAD/USD Exchange Rate`, 12, "mode") 
+
+### Weekly to Monthly ###
+three_month <- change_freq(three_month_w, date, `3m T-bill`, 12, "mode")
+one_year <- change_freq(one_year_w, date, `1yr T-bill`, 12, "mode") 
+ten_year <- change_freq(ten_year_w, date, `10yr CDN Bond`, 12, "mode") 
+```
+
+Although temporal disaggregation is typically not a suitable method because it changes the pattern inherent to the data, the forecast for US GDP ...
+```{r}
+### Annually to Monthly ###
+us_gdp_fc_td <- td(us_gdp_fc_a$`US GDP` ~ 1,
+                   to = 12,
+                   method = "denton-cholette",
+                   conversion = "first")
+us_gdp_fc <- predict(us_gdp_fc_td)
+us_gdp_fc <- tsibble(
+  date = seq.Date(ymd("2025-01-01"),
+                  ymd("2028-12-01"),
+                  by = "1 month"),
+  `US GDP` = us_gdp_fc
+)
+```
+
+# Calculate Other Metrics - Yield Spread, WTI Index.
+```{r}
+yield_spread <- full_join(three_month, ten_year) |>
+  mutate(Spread = `10yr CDN Bond` - `3m T-bill`) |>
+  dplyr::select(date, Spread)
+
+wti <- mutate(wti, `WTI Index` = WTI / head(WTI, 1) * 100)
+```
+
+# Splice Data
+
+Although splicing the exchange rate was simple, as no transformation was needed, splicing real gdp at basic prices is more complex. Initially, I intended to use both current and archived data sets in constant prices, where I could set them to a shared base year; however, upon inflating and subsequently deflating, with the new base year's deflator, the values of the archived data, they did not seem to be cohesive. The point at which the data sets connect can be described as the archived data hitting a wall of new data, where creating a cohesive data set required almost twice the value of (old GDP deflator / new GPD deflator). As a result, I abandoned the methodology based on inflation/deflation and coerced the archived data set to the current data set by taking the mean ratio of new/old in their overlapping periods. Defined as `gdp_ratio` here, the multiplier is `__`.
+
+## Check Exchange Rate Splice
+```{r}
+ggplot() +
+  geom_line(data = cad_us, aes(x = date, 
+                               y = `CAD/USD Exchange Rate`,
+                               colour = "new")) +
+  geom_line(data = cad_us_arch_m, aes(x = date, 
+                                      y = `CAD/USD Exchange Rate Archived`,
+                                      colour = "old")) +
+  scale_colour_manual(values = c("new" = "blue",
+                                 "old" = "red")) +
+  labs(x = "") +
+  theme_minimal()
+```
+
+## Splice Exchange Rates
+```{r}
+exch_d_splice_date <- yearmonth(min(cad_us$date))
+exch <- full_join(cad_us,
+                  cad_us_arch_m |> filter(date < exch_d_splice_date),
+                  by = c("date", 
+                         "CAD/USD Exchange Rate" = "CAD/USD Exchange Rate Archived"))
+```
+
+## Check RGDP at Basic Prices Splice (1/2)
+```{r}
+ggplot() +
+  geom_line(data = gdp_m, aes(x = date, 
+                              y = GDP,
+                              colour = "new")) +
+  geom_line(data = gdp_arch, aes(x = date, 
+                                   y = `GDP Archived`,
+                                   colour = "old")) +
+  scale_colour_manual(values = c("new" = "blue",
+                                 "old" = "red"))
+```
+
+## Find RGDP Conversion Ratio
+```{r}
+gdp_ratio <- full_join(gdp_m, gdp_arch, by = "date") |>
+  na.omit() |>
+  mutate(ratio = mean(GDP / `GDP Archived`)) |>
+  distinct(ratio) |>
+  as.numeric()
+```
+
+## Check RGDP at Basic Prices Splice (2/2)
+```{r}
+ggplot() +
+  geom_line(data = gdp_m, aes(x = date, 
+                              y = GDP,
+                              colour = "new")) +
+  geom_line(data = gdp_arch, aes(x = date, 
+                                 y = `GDP Archived` * gdp_ratio,
+                                 colour = "old")) +
+  scale_colour_manual(values = c("new" = "blue",
+                                 "old" = "red"))
+```
+
+## Splice GDP 
+```{r warning=FALSE}
+gdp_m_splice_date <- yearmonth(min(gdp_m$date))
+gdp <- full_join(gdp_m,
+                 gdp_arch |> 
+                   filter(date < gdp_m_splice_date) |>
+                   mutate(`GDP Archived` = `GDP Archived` * gdp_ratio),
+                   by = c("date",
+                          "GDP" = "GDP Archived"))
+```
+
+# Join All Data 
+```{r, fig.height=8, message=FALSE}
+master_raw <- multi_join(
+  gdp, 
+  ur, 
+  cpi,
+  overnight,
+  policy_target,
+  three_month,
+  ten_year,
+  yield_spread,
+  # us_gdp,
+  wti |> select(-WTI),
+  exch
+) |>
+  filter(date >= yearmonth("1990 Q1")) 
+multi_plot(master_raw)
+```
+From the above plot, it is easy to see that none of the variables are stationary.
+
+# Induce Stationarity 
+```{r, fig.height=8}
+master <- mutate(master_raw,
+                 date = yearmonth(date),
+                 GDP = 100*difference(log(GDP), 12),                           # Percent Change YoY
+                 `Unemployment Rate` = difference(`Unemployment Rate`, 12),    # Percent Change YoY
+                 CPI = 100*difference(log(CPI), 12),                           # Percent Change YoY 
+                 `3m T-bill` = difference(`3m T-bill`, 12), 
+                 `10yr CDN Bond` = difference(`10yr CDN Bond`, 12),
+                 Spread = difference(Spread, 12),
+                 OMMF = difference(OMMF, 12), 
+                 Target = difference(Target, 12), 
+                 `WTI Index` = 100*difference(log(`WTI Index`), 12),
+                 # `US GDP` = 100*difference(log(`US GDP`), 12),
+                 `CAD/USD Exchange Rate`= difference(`CAD/USD Exchange Rate`, 12)
+) # |>
+  # full_join(tech_index) # `Market Cap. / Total Revenue` 
+multi_plot(master)
+```
+The variables which are transformed above impove towards stationary variables, however, they do not meet the criteria of "weak stationarity". Although this does not meet the criteria of "weak stationarity", I proceed anyways as I am more interested in model stability as a standard. However, to improve the stationary quality of these variables, 
+
+```{r, fig.height=8}
+
+
+test <- master |> 
+  mutate(
+       date = yearmonth(date),
+       GDP = difference(GDP, 1),
+       `Unemployment Rate` = difference(`Unemployment Rate`, 1),
+       CPI = difference(CPI, 1),
+       `3m T-bill` = difference(`3m T-bill`, 1),
+       `10yr CDN Bond` = difference(`10yr CDN Bond`, 1),
+       Spread = difference(Spread, 1),
+       OMMF = difference(OMMF, 1),
+       Target = difference(Target, 1),
+       `WTI Index` = difference(`WTI Index`, 1),
+       # `US GDP` = 100*difference(log(`US GDP`), 1),
+       `CAD/USD Exchange Rate`= difference(`CAD/USD Exchange Rate`, 1)
+  ) 
+  multi_plot(test)
+```
+`master_raw` is the variables as levels and as percentages, `master` is year-over-year change in percentages (seasonally differenced), and `test` is seasonally and first differenced so it is the year-over-year percentage change in month-over-month growth rates/percentage changes. Using `mater` is reasonable because there are significant improvements in stationarity from `master_raw`, except for spread and target, which remain the same as in `master_raw`. Additionally, from `master` to `tempt`, that is, from seasonal differencing to seasonal and first differencing, there is not significant improvement towards stationarity. This indicates that we should use the seasonally differenced variables as stationarity. Not only is there not a significant difference with an additional first difference, but it actually adds more noise into WTI, CPI, and others without affecting its stationarity.
+
+The PACF highlights direct correlations and is used for identifying the order of an AR process.
+```{r}
+autoplot(PACF(master_raw, vars = GDP)) 
+autoplot(PACF(master, vars = GDP))
+autoplot(PACF(test, vars = GDP))
+
+autoplot(PACF(master_raw, vars = `Unemployment Rate`))
+autoplot(PACF(master, vars = `Unemployment Rate`))
+autoplot(PACF(test, vars = `Unemployment Rate`))
+
+autoplot(PACF(master_raw, vars = CPI))
+autoplot(PACF(master, vars = CPI))
+autoplot(PACF(test, vars = CPI))
+
+autoplot(PACF(master_raw, vars = OMMF))
+autoplot(PACF(master, vars = OMMF))
+autoplot(PACF(test, vars = OMMF))
+
+autoplot(PACF(master_raw, vars = Target))
+autoplot(PACF(master, vars = Target))
+autoplot(PACF(test, vars = Target))
+
+autoplot(PACF(master_raw, vars = `3m T-bill`))
+autoplot(PACF(master, vars = `3m T-bill`))
+autoplot(PACF(test, vars = `3m T-bill`))
+
+autoplot(PACF(master_raw, vars = `10yr CDN Bond`))
+autoplot(PACF(master, vars = `10yr CDN Bond`))
+autoplot(PACF(test, vars = `10yr CDN Bond`))
+
+autoplot(PACF(master_raw, vars = Spread))
+autoplot(PACF(master, vars = Spread))
+autoplot(PACF(test, vars = Spread))
+
+autoplot(PACF(master_raw, vars = `WTI Index`))
+autoplot(PACF(master, vars = `WTI Index`))
+autoplot(PACF(test, vars = `WTI Index`))
+
+autoplot(PACF(master_raw, vars = `CAD/USD Exchange Rate`))
+autoplot(PACF(master, vars = `CAD/USD Exchange Rate`))
+autoplot(PACF(test, vars = `CAD/USD Exchange Rate`))
+```
+Because the PACF's are displaying significant lags at months 1, 2, and 12 consistently, we should use p = AR = 2 and P = SAR = 1.
+
+The ACF shows overall patterns (trend and seasonality) and is used for identifying the order of an MA process.
+Represents the overall correlation structure of the time series.
+```{r}
+autoplot(ACF(master_raw, vars = GDP)) 
+autoplot(ACF(master, vars = GDP))
+autoplot(ACF(test, vars = GDP))
+
+autoplot(ACF(master_raw, vars = `Unemployment Rate`))
+autoplot(ACF(master, vars = `Unemployment Rate`))
+autoplot(ACF(test, vars = `Unemployment Rate`))
+
+autoplot(ACF(master_raw, vars = CPI))
+autoplot(ACF(master, vars = CPI))
+autoplot(ACF(test, vars = CPI))
+
+autoplot(ACF(master_raw, vars = OMMF))
+autoplot(ACF(master, vars = OMMF))
+autoplot(ACF(test, vars = OMMF))
+
+autoplot(ACF(master_raw, vars = Target))
+autoplot(ACF(master, vars = Target))
+autoplot(ACF(test, vars = Target))
+
+autoplot(ACF(master_raw, vars = `3m T-bill`))
+autoplot(ACF(master, vars = `3m T-bill`))
+autoplot(ACF(test, vars = `3m T-bill`))
+
+autoplot(ACF(master_raw, vars = `10yr CDN Bond`))
+autoplot(ACF(master, vars = `10yr CDN Bond`))
+autoplot(ACF(test, vars = `10yr CDN Bond`))
+
+autoplot(ACF(master_raw, vars = Spread))
+autoplot(ACF(master, vars = Spread))
+autoplot(ACF(test, vars = Spread))
+
+autoplot(ACF(master_raw, vars = `WTI Index`))
+autoplot(ACF(master, vars = `WTI Index`))
+autoplot(ACF(test, vars = `WTI Index`))
+
+autoplot(ACF(master_raw, vars = `CAD/USD Exchange Rate`))
+autoplot(ACF(master, vars = `CAD/USD Exchange Rate`))
+autoplot(ACF(test, vars = `CAD/USD Exchange Rate`))
+```
+Due to the consistent significant lags at multiples of 12 months in the seasonally and first differenced data set, we can use a seasonal moving average of order 1 {ARIMA(p,d,q)(P,D,Q)m, where uppercase are seasonal AR,I,MA, and m = seasonal period (12 for monthly)} to correlate this period's error and the error from the same period last year. As we have already first and seasonally differenced the data(d = 1, D = 1), this is taken care of and is not needed to be included within the SARIMAX model itself. However, we do need to add a MA = q = 1 and SMA = Q = 1 because of significant lags at 1 and 12 months, respectively. However, as MA and SMA are backward looking, adding either MA or SMA would be counterintuitive to forecasting forward.
+
+```{r}
+master_seas_diff <- master
+master <- test |>
+  clean_beginning("Target")
+```
+
+Unfortunately, the `fable` package does not support SARIMA models yet. I can first difference to remove trend individually, and instead of removing seasonality individually, add seasonal dummy variables. 
+```{r}
+var_names <- names(master_raw[names(master_raw) != "date"])
+varima.mod <- model(master_raw, VARIMA(vars(GDP,
+                                            `Unemployment Rate`,
+                                             CPI,
+                                             OMMF,
+                                             Target,
+                                             `3m T-bill`,
+                                             `10yr CDN Bond`,
+                                             Spread, 
+                                             `WTI Index`,
+                                             `CAD/USD Exchange Rate`) ~
+                                         pdq(2, 1, 1) + PDQ(1, 1, 1),
+                                         identification = "kronecker_indices"))
+
+```
+
+```{r}
+# Granger Causality
+vars <- colnames(master[,-1])
+
+# test all pairs
+results <- list()
+for (i in 1:(length(vars)-1)) {
+  for (j in (i+1):length(vars)) {
+    x <- vars[i]
+    y <- vars[j]
+    
+    test_xy <- grangertest(master[[y]] ~ master[[x]], order = 2)
+    
+    test_yx <- grangertest(master[[x]] ~ master[[y]], order = 2)
+    
+    results[[paste(x, "->", y)]] <- test_xy
+    results[[paste(y, "->", x)]] <- test_yx
+  }
+}
+
+results_df <- data.frame(
+  test = names(results),
+  p_value = map_dbl(results, ~ .x[2, "Pr(>F)"]),
+  f_stat = map_dbl(results, ~ .x[2, "F"]),
+  df = map_dbl(results, ~ abs(.x[2, "Df"]))
+)
+
+results_df <- results_df %>%
+  mutate(
+    sig_level = case_when(
+      p_value < 0.001 ~ "***",
+      p_value < 0.01  ~ "**",
+      p_value < 0.05  ~ "*",
+      p_value < 0.10  ~ ".",
+      TRUE            ~ "ns"  # not significant
+    )
+  )
+
+results_df 
+View(results_df)
+```
+
+# Set up Model 
+```{r}
+# set dates
+date.est.start <- "1993-01-01"
+date.est.end <- "2025-06-01"
+date.fc.start <- "2025-07-01"
+date.fc.end <- "2028-12-01"
+
+# define window for time series
+master.est <- filter_index(master, date.est.start ~ date.est.end)
+tail(master.est)
+
+master.fc <- filter_index(master, date.fc.start ~ date.fc.end) 
+h <- 41
+master.fc <- append_row(master.fc, h - nrow(master.fc)) 
+tail(master.fc)
+
+# set incomplete Q4 values to NA
+# master.fc[2,2:15] <- NA
+
+# overwrite forecast model's exogenous variables
+# make sure they're in the right form
+end_target <- tail(master_raw, 11) |>
+  select(date, Target) |>
+  as_tsibble()
+end_wti <- tail(master_raw, 11) |>
+  select(date, WTI)
+# end_gdp <- tail(master.est$`US GDP`, 4) 
+
+# Create date sequence
+date.target <- seq.Date(from = as.Date(yearmonth("2025-11-01")),
+                        to = as.Date(yearmonth("2028-12-01")),
+                        by = "month")
+```
+
+# Fit Model 
+```{r}
+master.mod <- model(master.est |> clean_beginning("Target"),
+                    fable::VAR(vars(
+                      CPI,
+                      GDP,
+                      `Unemployment Rate`,
+                      # `Avg. Weekly Earnings`,
+                      # `Unit Labour Cost`,
+                      # `Term Premium`,
+                      # OMMF,
+                      # `3m T-bill`, # take out
+                      # `CC Liabilities`,
+                      # `10yr CDN Bond`,
+                      # `CAD/USD Exchange Rate`,
+                      # `Job Vacancy Rate`,
+                      # `Avg. Overtime Hours`,
+                      # Participation,
+                      Spread,
+                      # `US GDP`,
+                      Target, # target makes it jagged
+                      # `Market Cap. / Total Revenue`
+                    ) ~ 
+                      xreg(`WTI Index`) + 
+                      AR(2)
+                    )
+)
+```
+
+# Aside: CV
+```{r}
+# Stretch Tsibble
+master.stretched <- master |> 
+  clean_end("GDP") |>
+  stretch_tsibble(.init = 120, .step = 1) |>
+  filter(.id != max(.id))
+
+# Generate forecasts with known future exogenous values
+var.mod.cv <- master.stretched |>
+  model(fable::VAR(vars(
+                      CPI,
+                      GDP,
+                      `Unemployment Rate`,
+                      # `Avg. Weekly Earnings`,
+                      # `Unit Labour Cost`,
+                      # `Term Premium`,
+                      # OMMF,
+                      # `3m T-bill`, # take out
+                      # `CC Liabilities`,
+                      # `10yr CDN Bond`,
+                      `CAD/USD Exchange Rate`,
+                      # `Job Vacancy Rate`,
+                      # `Avg. Overtime Hours`,
+                      # Participation,
+                      Spread,
+                      # `US GDP`,
+                      Target, # target makes it jagged
+                      # `Market Cap. / Total Revenue`
+                    ) ~ 
+                      AR(2) +
+                      xreg(`WTI Index`)
+                    ))
+
+var_01_cv <- forecast(var.mod.cv, h = h)
+colnames(var_01_cv$.mean) <- c("CPI", "GDP", "Unemployment Rate", "CAD/USD Exchange Rate", "Spread", "Target")
+var_01_cv_errors <- accuracy(var_01_cv, master)
+
+saveRDS(var_01_cv_errors, file = "var_01_cv_errors.rds")
+  
+```
+What we find with the above model is poor time series cross validation error measurements, with RMSE's consistently in the double digits, and greater than 1.6 for GDP.
+
+```{r}
+report(var.mod.cv)
+glance(var.mod.cv) |> View()
+autoplot(ACF(augment(var.mod.cv)))
+autoplot(PACF(augment(var.mod.cv)))
+est.results.var <- var.mod.cv[[1]][[1]]
+p <- as.numeric(est.results.var$fit$spec["p"])
+p
+A <- as.matrix(est.results.var$fit$coef[-5,])
+A
+e <- 5
+eigen(A[1:e, 1:e])
+```
+
+
+```{r}
+# Correlation 
+master_cor <- na.omit(master) |>
+  select(!date)
+or_mat <- cor(as.matrix(master_cor[, -which(names(master_cor) == "date")]))
+View(or_mat)
+
+# Model Specification Analysis 
+report(master.mod)
+glance(master.mod)
+autoplot(ACF(augment(master.mod)))
+
+# estimation results
+est.results <- master.mod[[1]][[1]]
+
+# selected lag length
+p <- as.numeric(est.results$fit$spec["p"])
+p 
+
+# stability
+A <- as.matrix(est.results$fit$coef[-5,]) 
+A 
+
+# must be between +/-1, +/-0.99 is cutting close
+e <- 5
+eigen(A[1:e, 1:e]) 
+```
+
+# Specify Paths for Exogenous Variables:
+
+## Scenario 0: Status Quo 
+Target change decelerates. US GDP growth quickly converges to ≈ 5% and remains 
+there. WTI price change gradually becomes positive and converges just above 4
+YoY.
+
+
+## Scenario 1: Base Case 
+
+IF SPECIFYING THE BELOW:
+Target converges to a 0 pp change YoY but first jumps between < 1% and >= 5%.
+YoY. US GDP converges to 1.8% YoY quickly.
+WTI price change converges to 0 YoY quickly.
+```{r}
+master.fc <- filter_index(master, date.fc.start ~ date.fc.end) 
+master.fc <- append_row(master.fc, h - nrow(master.fc)) 
+
+# US GDP forecast
+us_gdp_fc
+
+# WTI forecast
+wti_fc <- mutate(wti_fc, 
+                 WTI = as.numeric(WTI),
+                 date = yearmonth(date)) |>
+  as_tsibble() # |>
+  # filter(date >= yearmonth("2025-11-01"))
+
+wti_fc_x <- full_join(na.omit(end_wti), wti_fc) |>
+  # filter(date >= as.Date("2025-10-01")) |>
+  as_tsibble() |>
+  append_row(n = 12) |>
+  fill(WTI, .direction = "downup") |>
+  reframe(date, WTI = difference(WTI, 12)) |>
+  na.omit()
+wti_fc_x
+
+# Target forecast
+Target <- c(2.25, 2.25,2.25, 2.25, 
+            2.50, 2.50, 2.50, 2.50,
+            2.50, 2.50, 2.50, 2.50,
+            2.75, 2.75, 2.75, 2.75,
+            2.75, 3.00, 3.00, 3.00,
+            3.00, 3.00, 3.00, 3.00,
+            3.00, 3.00, 3.00, 3.00,
+            3.00, 3.00, 3.00, 3.00,
+            3.00, 3.00, 3.00, 3.00,
+            3.00, 3.00
+)
+
+target_fc <- data.frame(
+  date = date.target,
+  Target = Target
+) |>
+  full_join(end_target) |>
+  arrange(date) |>
+  reframe(date, Target = difference(Target, 12)) |>
+  na.omit() |>
+  filter(date >= as.Date("2025-11-01"))
+
+# Technology Forecast
+tech_index_fc1 <- forecasted_0$`Market Cap. / Total Revenue`
+  
+
+# Assign to Forecasted Dataset
+master.fc[5:41,"Target"] <- target_fc$Target
+master.fc[2:41,"US GDP"] <- us_gdp_fc[8:47,2]
+master.fc[4:41,"WTI"] <- c(wti_fc_x$WTI, rep(0, 14))
+master.fc[5:41,"Market Cap. / Total Revenue"] <- head(tech_index_fc1, 37)
+```
+
+# Scenario 2: Upside Risk Case 
+
+Tariffs Ease but Trade Uncertainty Persists - Global supply of oil slows 
+asset prices are cheaper to import so more imports all around
+if global supply of oil softens, input fuel costs and transpo get more expensive
+US GDP accelerates further and WTI prices increase
+```{r}
+master.fc <- filter_index(master, date.fc.start ~ date.fc.end) 
+master.fc <- append_row(master.fc, h - nrow(master.fc)) 
+
+# US GDP Forecast
+us_gdp_multiplier <- c(seq(1, 1.6, 0.1),
+                       seq(1.6, 1, -0.1),
+                       rep(1, 34))
+us_gdp_fc_2 <- us_gdp_fc$`US GDP`*us_gdp_multiplier
+
+# WTI forecast  
+wti_fc_x_2 <- wti_fc_x |>
+  mutate(WTI = -WTI)
+wti_fc_x_2[13:h, "WTI"] <- seq(6, # this is wti_fc_x[12, "WTI"]
+                               0,
+                               -6/(h - 13))
+wti_fc_x_2[25:41, "date"] <- yearmonth(seq.Date(from = as.Date("2028-01-01"),
+                                                to = as.Date("2029-05-01"),
+                                                by = "month"))
+
+
+# Technology Forecast
+tech_index_fc2 <- forecasted_0$`Market Cap. / Total Revenue`
+
+# Forecast Target Rate Change
+Target_2 <- c(2.25, 2.50, 2.50, 2.50, 
+              2.75, 2.75, 3.00, 3.00, 
+              3.25, 3.25, 3.50, 3.50, 
+              4.00, 4.00, 4.25, 4.25, 
+              4.25, 4.00, 4.00, 4.00,
+              4.00, 4.00, 3.75, 3.75,
+              3.50, 3.50, 3.25, 3.25,
+              3.00, 3.00, 3.00, 3.00,
+              3.00, 3.00, 3.00, 3.00,
+              3.00, 3.00
+)
+target_fc_2 <- data.frame(
+  date = date.target,
+  Target = Target_2
+) |>
+  full_join(end_target) |>
+  arrange(date) |>
+  reframe(date, Target = difference(Target, 12)) |>
+  na.omit() |>
+  filter(date >= as.Date("2025-11-01"))
+
+
+# Assign to Forecasted Dataset
+master.fc[5:41,"Target"] <- target_fc_2$Target
+master.fc[2:41,"US GDP"] <- us_gdp_fc_2[8:47]
+master.fc[4:41,"WTI"] <- wti_fc_x_2[1:38, "WTI"]
+master.fc[5:41,"Market Cap. / Total Revenue"] <- head(tech_index_fc2, 37)
+```
+
+# Scenario 3: Downside Risk Case 
+
+Tariffs and Trade Volatility Intensify while Global Oil Supply increases
+Global oil supply increases -> WTI prices decrease -> US production of WTI
+decreases -> US GDP decelerates -> US gov't increases tariffs in retaliation 
+(* it would make sense if this was alongside the tariff easing because the US 
+could do so if WTI prices decline and harm US GDP enough) -> 
+US gov't spending and consumption declines, investment has a higher risk 
+premium but stays resilient, and net exports decrease.
+
+jagged forecast - when I difference Target to get YoY, Target jumps between
+values < 1 and values >= 5, creating the jagged points.
+```{r}
+master.fc <- filter_index(master, date.fc.start ~ date.fc.end) 
+master.fc <- append_row(master.fc, h - nrow(master.fc)) 
+
+# Forecast US GDP Growth
+us_gdp_multiplier2 <- c(seq(0.8, 0.4, -0.1),
+                        seq(0.4, 0.8, 0.1),
+                        rep(1, 38))
+us_gdp_fc_3 <- us_gdp_fc$`US GDP`*us_gdp_multiplier2
+
+
+# Forecast WTI 
+wti_fc_x_3 <- wti_fc_x
+wti_fc_x_3[1:12,"WTI"] <- wti_fc_x[1:12, "WTI"] - 0.25*sd(wti_fc_x$WTI, na.rm = T)
+wti_fc_x_3[13:h, "WTI"] <- seq(-6, # this is wti_fc_x[12, "WTI"]
+                               0,
+                               6/(h - 13))
+wti_fc_x_3[25:41,"date"] <- yearmonth(seq.Date(from = as.Date("2028-01-01"),
+                                               to = as.Date("2029-05-01"),
+                                               by = "month"))
+
+# Technology Forecast
+tech_index_fc3 <- forecasted_0$`Market Cap. / Total Revenue`
+
+# Forecast Target Rate Change
+Target_3 <- c(2.25, 2.00, 1.75, 1.50, 
+              1.25, 1.00, 1.00, 1.00, 
+              1.00, 0.75, 0.75, 0.75, 
+              0.75, 1.00, 1.00, 1.25, 
+              1.25, 1.50, 1.50, 1.75, 
+              1.75, 2.00, 2.25, 2.50,
+              2.75, 2.75, 2.75, 2.75,
+              3.00, 3.00, 3.00, 3.00,
+              3.00, 3.00, 3.00, 3.00,
+              3.00, 3.00)
+
+target_fc_3 <- data.frame(
+  date = date.target,
+  Target = Target_3
+) |>
+  full_join(end_target) |>
+  arrange(date) |>
+  reframe(date, Target = difference(Target, 12)) |>
+  na.omit() |>
+  filter(date >= as.Date("2025-11-01"))
+
+# Assign to Forecasted Dataset
+master.fc[5:41,"Target"] <- target_fc_3[,2]
+master.fc[2:41,"US GDP"] <- us_gdp_fc_3[8:47]
+master.fc[4:41,"WTI"] <- wti_fc_x_3[1:38,"WTI"]
+master.fc[5:41,"Market Cap. / Total Revenue"] <- head(tech_index_fc3, 37)
+```
+
+# Scenario 4 - AI Bubble Pops 
+
+WTI stays with the base case, that is...
+Market Cap. / Total Revenue decreases, so investment decreases and US GDP 
+decelerates. This means that investors are looking for alternative investment
+opportunities so the Target rate decreases to help in anticipation.
+```{r}
+master.fc <- filter_index(master, date.fc.start ~ date.fc.end) 
+master.fc <- append_row(master.fc, h - nrow(master.fc)) 
+
+# WTI forecast
+wti_fc_x
+
+# Forecast US GDP
+us_gdp_fc
+
+# Forecast Market Cap. / Total Revenue
+tech_index_fc <- tech_index_scaled_yoy |>
+  select(date, `Market Cap. / Total Revenue`) |>
+  na.omit()
+
+# Forecast Target Rate
+# Target forecast
+Target <- c(2.25, 2.25,2.25, 2.25, 
+            2.50, 2.50, 2.50, 2.50,
+            2.50, 2.50, 2.50, 2.50,
+            2.75, 2.75, 2.75, 2.75,
+            2.75, 3.00, 3.00, 3.00,
+            3.00, 3.00, 3.00, 3.00,
+            3.00, 3.00, 3.00, 3.00,
+            3.25, 3.25, 3.25, 3.25,
+            3.00, 3.00, 3.00, 3.00,
+            3.00, 3.00
+)
+
+target_fc_4 <- data.frame(
+  date = date.target,
+  Target = Target
+) |>
+  full_join(end_target) |>
+  arrange(date) |>
+  reframe(date, Target = difference(Target, 12)) |>
+  na.omit() |>
+  filter(date >= as.Date("2025-11-01"))
+
+# Assign to Forecasted Dataset
+master.fc[5:41,"Target"] <- target_fc_4$Target
+master.fc[2:41,"US GDP"] <- us_gdp_fc_3[8:47]
+master.fc[4:41,"WTI"] <- c(wti_fc_x$WTI, rep(0, 14))
+# assign the values past march 2000
+master.fc[5:41,"Market Cap. / Total Revenue"] <- tech_index_fc |>
+  filter(date >= yearmonth("2000-03-01")) |>
+  select(`Market Cap. / Total Revenue`) |>
+  head(`Market Cap. / Total Revenue`, n = 37)
+```
+
+# Iterate through Forecasts and Store Data 
+```{r}
+master.fc.iter <- forecast_iteration(master.mod, master.est, master.fc, h = h)
+```
+
+# Prepare Plot Data 
+```{r}
+# Assign historical and forecasted data
+historical <- master.est |>
+  mutate(group = "Historical")
+
+last_historical <- tail(historical, 1) 
+
+forecasted <- master.fc.iter$.mean |>
+  mutate(group = "Forecast") |>
+  cbind(master.fc.iter$date) |>
+  rename(date = `master.fc.iter$date`) |>
+  relocate(date, .before = 1) |>
+  as_tsibble() |>
+  append_row(last_historical,
+             n = -1) 
+forecasted[1,] <- last_historical
+
+# Assign specific scenarios
+# case 0 - nothing
+historical_0 <- historical
+forecasted_0 <- forecasted
+
+# case 1
+historical_1 <- historical
+forecasted_1 <- forecasted
+
+# case 2
+historical_2 <- historical
+forecasted_2 <- forecasted
+
+# case 3
+historical_3 <- historical
+forecasted_3 <- forecasted
+
+# case 4
+historical_4 <- historical
+forecasted_4 <- forecasted
+
+# name_reset <- c("date", "GDP", "Unemployment Rate", "CPI", "OMMF", "Target", "3m T-bill", 
+#                 "10yr CDN Bond", "Spread", "US GDP", "WTI", "WTI Index", 
+#                 "Avg. Weekly Earnings", "CAD/USD Exchange Rate", "CC Liabilities", 
+#                 "Avg. Overtime Hours", "Participation", "Market Cap. / Total Revenue", "group")
+
+colnames(forecasted_0) <- str_glue("{names(forecasted_0)}_0")
+colnames(forecasted_1) <- str_glue("{names(forecasted_1)}_1")
+colnames(forecasted_2) <- str_glue("{names(forecasted_2)}_2")
+colnames(forecasted_3) <- str_glue("{names(forecasted_3)}_3")
+colnames(forecasted_4) <- str_glue("{names(forecasted_4)}_4")
+
+all_forecasts <- bind_cols(forecasted_0,
+                           forecasted_1,
+                           forecasted_2,
+                           forecasted_3,
+                           forecasted_4) |>
+  select(
+    date = date_0,
+    group = group_0,
+    GDP_0, 
+    GDP_1, 
+    GDP_2, 
+    GDP_3, 
+    GDP_4,
+    `Unemployment Rate_0`, 
+    `Unemployment Rate_1`, 
+    `Unemployment Rate_2`, 
+    `Unemployment Rate_3`, 
+    `Unemployment Rate_4`,
+    CPI_0,
+    CPI_1,
+    CPI_2,
+    CPI_3,
+    CPI_4,
+    Target_0,
+    Target_1,
+    Target_2,
+    Target_3,
+    Target_4,
+    Spread_0,
+    Spread_1,
+    Spread_2,
+    Spread_3,
+    Spread_4,
+    `US GDP_0`,
+    `US GDP_1`,
+    `US GDP_2`,
+    `US GDP_3`,
+    `US GDP_4`,
+    WTI_0,
+    WTI_1,
+    WTI_2,
+    WTI_3,
+    WTI_4,
+    `Market Cap. / Total Revenue_0`,
+    `Market Cap. / Total Revenue_1`,
+    `Market Cap. / Total Revenue_2`,
+    `Market Cap. / Total Revenue_3`,
+    `Market Cap. / Total Revenue_4`,
+    OMMF_0,
+    OMMF_1,
+    OMMF_2,
+    OMMF_3,
+    OMMF_4,
+    `3m T-bill_0`,
+    `3m T-bill_1`,
+    `3m T-bill_2`,
+    `3m T-bill_3`,
+    `3m T-bill_4`,
+    `10yr CDN Bond_0`,
+    `10yr CDN Bond_1`,
+    `10yr CDN Bond_2`,
+    `10yr CDN Bond_3`,
+    `10yr CDN Bond_4`,,
+    `WTI Index_0`,
+    `WTI Index_1`,
+    `WTI Index_2`,
+    `WTI Index_3`,
+    `WTI Index_4`,
+    `Avg. Weekly Earnings_0`,
+    `Avg. Weekly Earnings_1`,
+    `Avg. Weekly Earnings_2`,
+    `Avg. Weekly Earnings_3`,
+    `Avg. Weekly Earnings_4`,
+    `CAD/USD Exchange Rate_0`,
+    `CAD/USD Exchange Rate_1`,
+    `CAD/USD Exchange Rate_2`,
+    `CAD/USD Exchange Rate_3`,
+    `CAD/USD Exchange Rate_4`,
+    `Avg. Overtime Hours_0`,
+    `Avg. Overtime Hours_1`,
+    `Avg. Overtime Hours_2`,
+    `Avg. Overtime Hours_3`,
+    `Avg. Overtime Hours_4`,
+    Participation_0,
+    Participation_1,
+    Participation_2,
+    Participation_3,
+    Participation_4,
+  )
+
+all_forecasts_long <- all_forecasts |>
+  as_tibble() |>
+  pivot_longer(
+    cols = -c(date, group),
+    names_to = c(".value", "Scenario"),
+    names_sep = "_"
+  ) |>
+  mutate(id_date = date, .after = date) |>
+  as_tsibble(key = c(id_date, Scenario), index = date) |>
+  full_join(historical_0) |>
+  arrange(date) |>
+  filter(date >= yearmonth("2023-01-01"))
+
+all_forecasts_longest <- all_forecasts_long |>
+  as_tibble() |>
+  pivot_longer(
+    cols = -c(date, id_date, group, Scenario),
+    names_to = "variable",
+    values_to = "value"
+  ) |>
+  filter(
+    variable %in% c("GDP", "Unemployment Rate", "CPI", "Target",
+                    "Spread", "WTI", "US GDP", "Market Cap. / Total Revenue")
+  ) |>
+  mutate(Scenario = case_when(
+    Scenario == "0" ~ "VAR Forecast",
+    Scenario == "1" ~ "Base Case",
+    Scenario == "2" ~ "Tariffs Ease and\nGlobal Oil Supply Slows",
+    Scenario == "3" ~ "Tariffs and Global\nOil Supply both Intensify",
+    Scenario == "4" ~ "AI Bubble Pops and\nStock Market Crashes"
+  ))
+
+all_forecasts_longest_scaled <- all_forecasts_longest |>
+  mutate(value = case_when(
+    variable == "WTI" ~ value / 10,
+    TRUE ~ value
+  ))
+```
+
+# Plot Data 
+
+## Plot by Variable
+ggplot(all_forecasts_longest |>
+         filter(group != "Historical")) +
+  geom_line(
+    aes(x = date,
+        y = value,
+        colour = Scenario)
+    ) +
+  facet_wrap(~variable, scale = "free") +
+  scale_colour_brewer(type = "qual") +
+  scale_x_yearmonth(ßß
+    date_breaks = "6 months",
+    date_labels = "%Y-%b"
+  ) +
+  labs(
+    title = "Forecasts by Variable 2",
+    x = "",
+    y = "YoY Change"
+  ) +
+  theme(
+    axis.text.x = element_text(
+      angle = 90,
+      vjust = 0.5
+    )
+  ) 
+
+# Plot by Scenario
+ggplot(all_forecasts_longest_scaled) +
+  geom_line(
+    aes(x = date,
+        y = value,
+        colour = variable,
+        linetype = group
+        )
+  ) +
+  facet_wrap(~Scenario, scale = "free") +
+  scale_colour_brewer(type = "qual") +
+  scale_y_continuous(
+    breaks = seq(-2,6,1),
+    labels = seq(-2,6,1)
+  ) +
+  scale_y_continuous(
+    name = "YoY Percent Change",
+    sec.axis = sec_axis(~.*10, name = "YoY WTI Price Change (scaled /10)")
+  ) +
+  scale_x_yearmonth(
+    date_breaks = "6 months",
+    date_labels = "%Y-%b"
+  ) +
+  labs(
+    title = "Forecasts by Scenario 2",
+    x = "",
+    y = "YoY Change"
+  ) +
+  theme(
+    axis.text.x = element_text(
+      angle = 90,
+      vjust = 0.5
+    )
+  ) 
+
+# Combined Plot
+VAR_CPI <- ggplot() +
+  geom_line(
+    data = tail(historical, 60),
+    aes(x = date,
+        y = Target,
+        linetype = rev(group),
+        colour = "Historical"),
+    linewidth = 1
+  ) +
+  geom_line(
+    data = forecasted_0,
+    aes(x = date_0,
+        y = Target_0,
+        linetype = rev(group_0),
+        colour = "No Adjustment to Forecast"),
+    linewidth = 1
+  ) +
+  geom_line(
+    data = forecasted_1,
+    aes(x = date_1,
+        y = Target_1,
+        linetype = rev(group_1),
+        colour = "Base Case"),
+    linewidth = 1
+  ) +
+  geom_line(
+    data = forecasted_2,
+    aes(x = date_2,
+        y = Target_2,
+        linetype = rev(group_2),
+        colour = "Tariffs and Global Crude Production Eases"),
+    linewidth = 1
+  ) +
+  geom_line(
+    data = forecasted_3,
+    aes(x = date_3,
+        y = Target_3,
+        linetype = rev(group_3),
+        colour = "Tariffs, Trade Volatility and Global Crude Production Increase"),
+    linewidth = 1
+  ) +
+  geom_line(
+    data = forecasted_4,
+    aes(x = date_4,
+        y = Target_4,
+        linetype = rev(group_4),
+        colour = "AI Bubble Pops"),
+    linewidth = 1
+  ) +
+  scale_linetype_manual(
+    values = c(
+      "Historical" = "solid",
+      "Forecast" = "dashed"
+    )
+  ) +
+  scale_x_yearquarter(
+    date_breaks = "3 months",
+    date_labels = "%Y %b"
+  ) +
+  scale_y_continuous(
+    breaks = seq(0,15,0.25),
+    labels = as.character(seq(0,15,0.25))
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(
+      angle = 90,
+      vjust = 0.5
+    ),
+    legend.title = element_blank(),
+    legend.text = element_text(
+      size = 14
+    )
+  ) +
+  guides(colour = guide_legend(nrow = 3)) +
+  labs(
+    title = "Forecast of Canadian Policy Target Rate",
+    x = "",
+    y = "Year-on-Year (%) Change"
+  ) +
+  z 
+VAR_CPI
+
+ggsave("VAR_CPI.png", plot = VAR_CPI, height = 8, width = 10, units = "in")
+
+

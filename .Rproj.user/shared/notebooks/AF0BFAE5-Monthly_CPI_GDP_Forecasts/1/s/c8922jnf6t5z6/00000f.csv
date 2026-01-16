@@ -1,0 +1,7 @@
+"0","gdp_m_splice_date <- yearmonth(min(gdp_m$date))"
+"0","gdp <- full_join(gdp_m,"
+"0","                 gdp_arch |> "
+"0","                   filter(date < gdp_m_splice_date) |>"
+"0","                   mutate(`GDP Archived` = `GDP Archived` * gdp_ratio),"
+"0","                   by = c(""date"","
+"0","                          ""GDP"" = ""GDP Archived""))"

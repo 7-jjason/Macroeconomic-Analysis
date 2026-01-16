@@ -1,0 +1,81 @@
+---
+title: "cpi_analysis_pt2"
+output: html_document
+---
+
+
+# Plot Dates, Weights, and Rates in 3D Graph
+
+```{r}
+plot_ly(cpi,
+        x = ~Date, 
+        y = ~Weight, 
+        z = ~`YoY Rate`,
+        color = ~`Level 1 Products and product groups`,
+        type = "scatter3d", 
+        mode = "lines") |>
+  layout(
+    showlegend = FALSE,
+    margin = list(l = 0, r = 0, t = 100, b = 0)
+  )
+```
+
+# PCA of Most Granular CPI Rates Data
+
+```{r}
+# Standardize Data
+std_cpi <- cpi |>
+  select(Date,
+         `Products and product groups`,
+         `YoY Rate`) |>
+  pivot_wider(names_from = `Products and product groups`,
+              values_from = `YoY Rate`) |>
+  na.omit() |>
+  mutate(across(-Date, ~ (. - mean(.)) / sd(.)))
+
+# Calculate PCA
+pca <- prcomp(std_cpi |> select(-Date), scale. = FALSE)
+
+# Get Eigenvalues
+eigens <- pca$sdev^2
+
+pca_df <- data.frame(
+  PC = 1:length(eigens),
+  Eigenvalue = eigens,
+  Variance_Percent = eigens / sum(eigens) * 100,
+  # How much total variance is explained by keeping the first
+  # n components - aim for 80-90% cumulative variance, or
+  # use a scree plot and look for the "elbow".
+  Cumulative_Percent = cumsum(eigens) / sum(eigens) * 100
+)
+
+# Select Factor Loadings (Eigenvectors) (contribution to each # PC)
+loadings <- pca$rotation[, 1:3]
+
+# Select Scores (Factor Loadings per Observations)
+scores <- pca$x[, 1:3]
+```
+
+# Model and Forecast CPI with Principal Component Vector Autoregression (PCVAR)
+
+```{r}
+
+```
+
+# Model and Forecast CPI with Aggregated Individual CPI Group Forecasts (AR)
+
+```{r}
+cpi
+```
+
+# Model and Forecast CPI Rise/Fall with Logistic Vector Autoregression (LVAR)
+
+```{r}
+
+```
+
+# Cross Validate and Check Against Benchmark Models
+
+```{r}
+
+```
