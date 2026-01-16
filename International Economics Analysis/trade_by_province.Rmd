@@ -2,6 +2,11 @@
 title: "trade_by_province"
 output: github_document
 ---
+
+```{r setup, include=FALSE}
+source("../setup.R")
+```
+
 # Initialize
 ```{r}
 rm(list = ls())

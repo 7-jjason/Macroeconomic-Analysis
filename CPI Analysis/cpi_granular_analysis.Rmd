@@ -3,6 +3,10 @@ title: "cpi_analysis"
 output: html_document
 ---
 
+```{r setup, include=FALSE}
+source("../setup.R")
+```
+
 # Initialize
 
 ```{r}
@@ -919,6 +923,7 @@ p <- ggplot() +
       group = Date
     )
   ) +
+  labs(x = "") +
   scale_x_date(
     date_breaks = "3 months",
     date_labels = "%Y %b"
@@ -927,6 +932,7 @@ p <- ggplot() +
     axis.text.x = element_text(angle = 90, vjust = 0.5)
   ) +
   facet_wrap(~ `Durability Type`,
+             ncol = 1,
              scale = "free_y")
 
 p
@@ -957,6 +963,7 @@ for (plot in 1:pages) {
         group = Date
       )
     ) +
+    labs(x = "") +
     scale_x_date(
       date_breaks = "3 months",
       date_labels = "%Y\n%b"

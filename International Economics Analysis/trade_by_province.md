@@ -8,35 +8,8 @@ rm(list = ls())
 
 #Load Packages
 library(tidyverse)
-```
-
-    ## ── Attaching core tidyverse packages ──────────────────────── tidyverse 2.0.0 ──
-    ## ✔ dplyr     1.1.4     ✔ readr     2.1.5
-    ## ✔ forcats   1.0.0     ✔ stringr   1.5.2
-    ## ✔ ggplot2   4.0.0     ✔ tibble    3.3.0
-    ## ✔ lubridate 1.9.4     ✔ tidyr     1.3.1
-    ## ✔ purrr     1.1.0     
-    ## ── Conflicts ────────────────────────────────────────── tidyverse_conflicts() ──
-    ## ✖ dplyr::filter() masks stats::filter()
-    ## ✖ dplyr::lag()    masks stats::lag()
-    ## ℹ Use the conflicted package (<http://conflicted.r-lib.org/>) to force all conflicts to become errors
-
-``` r
 library(cancensus)
-```
-
-    ## Census data is currently stored temporarily.
-    ## 
-    ##  In order to speed up performance, reduce API quota usage, and reduce unnecessary network calls, please set up a persistent cache directory via `set_cancensus_cache_path('<local cache path>', install = TRUE)`.
-    ##  This will add your cache directory as environment varianble to your .Renviron to be used across sessions and projects.
-
-``` r
 library(sf)
-```
-
-    ## Linking to GEOS 3.13.0, GDAL 3.8.5, PROJ 9.5.1; sf_use_s2() is TRUE
-
-``` r
 library(cansim)
 library(viridisLite)
 ```
@@ -45,13 +18,7 @@ library(viridisLite)
 
 ``` r
 trade <- get_cansim("12-10-0175-01") 
-```
 
-    ## Accessing CANSIM NDM product 12-10-0175 from Statistics Canada
-
-    ## Parsing data
-
-``` r
 trade_cl <- trade |>
   filter(
     Date >= as.Date("2025-01-01"),
@@ -86,8 +53,6 @@ trade_cl <- trade |>
                 `Trade Balance`)
 ```
 
-    ## Adding missing grouping variables: `NAPCS`
-
 # Get Canadian Geography Data
 
 ``` r
@@ -104,20 +69,7 @@ canada_map <- get_census(
 )
 ```
 
-    ## Census data is currently stored temporarily.
-    ## 
-    ##  In order to speed up performance, reduce API quota usage, and reduce unnecessary network calls, please set up a persistent cache directory via `set_cancensus_cache_path('<local cache path>', install = TRUE)`.
-    ##  This will add your cache directory as environment varianble to your .Renviron to be used across sessions and projects.
-    ## 
-    ## 
-    ## Census data is currently stored temporarily.
-    ## 
-    ##  In order to speed up performance, reduce API quota usage, and reduce unnecessary network calls, please set up a persistent cache directory via `set_cancensus_cache_path('<local cache path>', install = TRUE)`.
-    ##  This will add your cache directory as environment varianble to your .Renviron to be used across sessions and projects.
-
-    ## Querying CensusMapper API...
-
-    ## Downloading: 7.6 kB     Downloading: 7.6 kB     Downloading: 32 kB     Downloading: 32 kB     Downloading: 60 kB     Downloading: 60 kB     Downloading: 80 kB     Downloading: 80 kB     Downloading: 110 kB     Downloading: 110 kB     Downloading: 140 kB     Downloading: 140 kB     Downloading: 170 kB     Downloading: 170 kB     Downloading: 250 kB     Downloading: 250 kB     Downloading: 270 kB     Downloading: 270 kB     Downloading: 290 kB     Downloading: 290 kB     Downloading: 290 kB     Downloading: 290 kB
+    ## Downloading: 3.6 kB     Downloading: 3.6 kB     Downloading: 20 kB     Downloading: 20 kB     Downloading: 80 kB     Downloading: 80 kB     Downloading: 130 kB     Downloading: 130 kB     Downloading: 170 kB     Downloading: 170 kB     Downloading: 270 kB     Downloading: 270 kB     Downloading: 290 kB     Downloading: 290 kB     Downloading: 290 kB     Downloading: 290 kB
 
 ``` r
 canada_map <- canada_map |>

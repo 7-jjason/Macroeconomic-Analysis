@@ -3,6 +3,10 @@ title: "yield_curve_continuous"
 output: github_document
 ---
 
+```{r setup, include=FALSE}
+source("../setup.R")
+```
+
 # Initialization
 
 ```{r}
@@ -17,6 +21,7 @@ library(lmtest)
 library(ggforce)
 library(stringr)
 library(tidyverse)
+library(scales)
 
 # Load Functions
 source("../functions/tsibble_cansim.R")
@@ -94,8 +99,8 @@ ggplot() +
   geom_point(size = 1) +
   labs (
     title = "Government of Canada Securities Yield Curves",
-    x = "Maturity",
-    y = "Yield (%)",
+    x = "",
+    y = "",
     # If creating one plot instead of faceted, this should be Date
     colour = "Day of Year" 
   ) +
@@ -115,6 +120,7 @@ ggplot() +
       ""    # 1Y
     )
   ) +
+  scale_y_continuous(labels = percent_format(scale = 1)) +
   # If creating one plot instead of faceted, this should be just option = "D"
   scale_colour_viridis_c(option = "D",
                          breaks = c(1, 91, 182, 274, 365),

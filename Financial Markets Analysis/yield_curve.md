@@ -10,27 +10,9 @@ rm(list = ls())
 # Load Packages      
 library(cansim) 
 library(ggforce)
-```
-
-    ## Loading required package: ggplot2
-
-``` r
 library(stringr)
 library(tidyverse)
-```
 
-    ## ── Attaching core tidyverse packages ──────────────────────── tidyverse 2.0.0 ──
-    ## ✔ dplyr     1.1.4     ✔ readr     2.1.5
-    ## ✔ forcats   1.0.0     ✔ tibble    3.3.0
-    ## ✔ lubridate 1.9.4     ✔ tidyr     1.3.1
-    ## ✔ purrr     1.1.0
-
-    ## ── Conflicts ────────────────────────────────────────── tidyverse_conflicts() ──
-    ## ✖ dplyr::filter() masks stats::filter()
-    ## ✖ dplyr::lag()    masks stats::lag()
-    ## ℹ Use the conflicted package (<http://conflicted.r-lib.org/>) to force all conflicts to become errors
-
-``` r
 # Load Functions
 source("../functions/tsibble_cansim.R")
 source("../functions/calculate_mode.R")
@@ -98,10 +80,6 @@ yield_table <- get_cansim("10-10-0122-01") |>
     maturity = round(rep(maturity, n), 2)
   )
 ```
-
-    ## Accessing CANSIM NDM product 10-10-0122 from Statistics Canada
-
-    ## Parsing data
 
 # Plot Yield Curve
 

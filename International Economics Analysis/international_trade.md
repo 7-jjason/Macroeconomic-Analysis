@@ -8,49 +8,9 @@ rm(list = ls())
 
 # Load Libraries
 library(tidyverse)
-```
-
-    ## ── Attaching core tidyverse packages ──────────────────────── tidyverse 2.0.0 ──
-    ## ✔ dplyr     1.1.4     ✔ readr     2.1.5
-    ## ✔ forcats   1.0.0     ✔ stringr   1.5.2
-    ## ✔ ggplot2   4.0.0     ✔ tibble    3.3.0
-    ## ✔ lubridate 1.9.4     ✔ tidyr     1.3.1
-    ## ✔ purrr     1.1.0     
-    ## ── Conflicts ────────────────────────────────────────── tidyverse_conflicts() ──
-    ## ✖ dplyr::filter() masks stats::filter()
-    ## ✖ dplyr::lag()    masks stats::lag()
-    ## ℹ Use the conflicted package (<http://conflicted.r-lib.org/>) to force all conflicts to become errors
-
-``` r
 library(tsibble)
-```
-
-    ## Registered S3 method overwritten by 'tsibble':
-    ##   method               from 
-    ##   as_tibble.grouped_df dplyr
-    ## 
-    ## Attaching package: 'tsibble'
-    ## 
-    ## The following object is masked from 'package:lubridate':
-    ## 
-    ##     interval
-    ## 
-    ## The following objects are masked from 'package:base':
-    ## 
-    ##     intersect, setdiff, union
-
-``` r
 library(cansim)
 library(ggtime)
-```
-
-    ## Registered S3 methods overwritten by 'ggtime':
-    ##   method           from      
-    ##   autolayer.tbl_ts fabletools
-    ##   autoplot.dcmp_ts fabletools
-    ##   autoplot.tbl_ts  fabletools
-
-``` r
 library(viridisLite)
 library(ggstream)
 library(ggridges)
@@ -87,13 +47,7 @@ trade <- get_cansim("12-10-0011-01") |>
          ) |>
   filter(Date > as.Date("2023-12-01")) |>
   ungroup() 
-```
 
-    ## Accessing CANSIM NDM product 12-10-0011 from Statistics Canada
-
-    ## Parsing data
-
-``` r
 # df_trade_ag 
 trade_ag <- trade |>
   mutate(Region = case_when(
@@ -139,12 +93,7 @@ trade_us_world <- df_heatmap |>
     Date
     ) |> 
   summarize(`Trade in CAD` = sum(`Trade in CAD`))
-```
 
-    ## `summarise()` has grouped output by 'Region_2'. You can override using the
-    ## `.groups` argument.
-
-``` r
 trade_total <- trade_us_world |>
   group_by(
     Date

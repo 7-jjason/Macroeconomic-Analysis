@@ -8,38 +8,7 @@ rm(list = ls())
 
 # Packages
 library(tidyverse)
-```
-
-    ## ── Attaching core tidyverse packages ──────────────────────── tidyverse 2.0.0 ──
-    ## ✔ dplyr     1.1.4     ✔ readr     2.1.5
-    ## ✔ forcats   1.0.0     ✔ stringr   1.5.2
-    ## ✔ ggplot2   4.0.0     ✔ tibble    3.3.0
-    ## ✔ lubridate 1.9.4     ✔ tidyr     1.3.1
-    ## ✔ purrr     1.1.0     
-    ## ── Conflicts ────────────────────────────────────────── tidyverse_conflicts() ──
-    ## ✖ dplyr::filter() masks stats::filter()
-    ## ✖ dplyr::lag()    masks stats::lag()
-    ## ℹ Use the conflicted package (<http://conflicted.r-lib.org/>) to force all conflicts to become errors
-
-``` r
 library(tsibble)
-```
-
-    ## Registered S3 method overwritten by 'tsibble':
-    ##   method               from 
-    ##   as_tibble.grouped_df dplyr
-    ## 
-    ## Attaching package: 'tsibble'
-    ## 
-    ## The following object is masked from 'package:lubridate':
-    ## 
-    ##     interval
-    ## 
-    ## The following objects are masked from 'package:base':
-    ## 
-    ##     intersect, setdiff, union
-
-``` r
 library(cansim)
 library(stringr)
 
@@ -56,19 +25,9 @@ source("../functions/max_multi_plot.R")
 ``` r
 # Household Spending by Income Quintile (Statistics Canada)
 spend_wt <- get_cansim("36-10-0663-01")
-```
-
-    ## Accessing CANSIM NDM product 36-10-0663 from Statistics Canada
-
-    ## Parsing data
-
-``` r
 # Inflation Rates (Statistics Canada)
 cpi <- get_cansim("18-10-0004-01")
 ```
-
-    ## Accessing CANSIM NDM product 18-10-0004 from Statistics Canada
-    ## Parsing data
 
 # Clean Data
 

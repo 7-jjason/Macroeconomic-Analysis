@@ -3,6 +3,10 @@ title: "net_flows_analysis"
 output: github_document
 ---
 
+```{r setup, include=FALSE}
+source("../setup.R")
+```
+
 # Initialize
 
 ```{r}

@@ -8,64 +8,10 @@ rm(list = ls())
 
 # Load Packages
 library(tidyverse)
-```
-
-    ## ── Attaching core tidyverse packages ──────────────────────── tidyverse 2.0.0 ──
-    ## ✔ dplyr     1.1.4     ✔ readr     2.1.5
-    ## ✔ forcats   1.0.0     ✔ stringr   1.5.2
-    ## ✔ ggplot2   4.0.0     ✔ tibble    3.3.0
-    ## ✔ lubridate 1.9.4     ✔ tidyr     1.3.1
-    ## ✔ purrr     1.1.0     
-    ## ── Conflicts ────────────────────────────────────────── tidyverse_conflicts() ──
-    ## ✖ dplyr::filter() masks stats::filter()
-    ## ✖ dplyr::lag()    masks stats::lag()
-    ## ℹ Use the conflicted package (<http://conflicted.r-lib.org/>) to force all conflicts to become errors
-
-``` r
 library(tsibble)
-```
-
-    ## Registered S3 method overwritten by 'tsibble':
-    ##   method               from 
-    ##   as_tibble.grouped_df dplyr
-    ## 
-    ## Attaching package: 'tsibble'
-    ## 
-    ## The following object is masked from 'package:lubridate':
-    ## 
-    ##     interval
-    ## 
-    ## The following objects are masked from 'package:base':
-    ## 
-    ##     intersect, setdiff, union
-
-``` r
 library(cansim)
 library(ggtime)
-```
-
-    ## Registered S3 methods overwritten by 'ggtime':
-    ##   method           from      
-    ##   autolayer.tbl_ts fabletools
-    ##   autoplot.dcmp_ts fabletools
-    ##   autoplot.tbl_ts  fabletools
-
-``` r
 library(scales)
-```
-
-    ## 
-    ## Attaching package: 'scales'
-    ## 
-    ## The following object is masked from 'package:purrr':
-    ## 
-    ##     discard
-    ## 
-    ## The following object is masked from 'package:readr':
-    ## 
-    ##     col_factor
-
-``` r
 library(fredr)
 
 # Load Functions
@@ -104,13 +50,7 @@ all_fin <- get_cansim("36-10-0028-01") |>
   dplyr::select(!c(val_norm)) |> 
   ungroup() |>
   na.omit()
-```
 
-    ## Accessing CANSIM NDM product 36-10-0028 from Statistics Canada
-
-    ## Parsing data
-
-``` r
 # Get Money Market Instruments and Bonds for Gov't and Corp.
 mm_bonds <- all_fin |>
   filter(`Type of instrument and issuer` %in% c("Canadian money market instruments, governments",

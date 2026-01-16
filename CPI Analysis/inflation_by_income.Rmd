@@ -3,6 +3,10 @@ title: "inflation_by_income"
 output: github_document
 ---
 
+```{r setup, include=FALSE}
+source("../setup.R")
+```
+
 # Initialization
 
 ```{r}

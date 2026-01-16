@@ -2,6 +2,11 @@
 title: "benchmark_models"
 output: github_document
 ---
+
+```{r setup, include=FALSE}
+source("../setup.R")
+```
+
 # Introduction
 
 # Initialization

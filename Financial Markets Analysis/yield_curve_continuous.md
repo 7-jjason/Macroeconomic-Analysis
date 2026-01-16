@@ -9,65 +9,14 @@ rm(list = ls())
 
 # Load Packages
 library(fpp3)         
-```
-
-    ## Registered S3 method overwritten by 'tsibble':
-    ##   method               from 
-    ##   as_tibble.grouped_df dplyr
-
-    ## ── Attaching packages ──────────────────────────────────────────── fpp3 1.0.2 ──
-
-    ## ✔ tibble      3.3.0     ✔ tsibble     1.1.6
-    ## ✔ dplyr       1.1.4     ✔ tsibbledata 0.4.1
-    ## ✔ tidyr       1.3.1     ✔ feasts      0.4.2
-    ## ✔ lubridate   1.9.4     ✔ fable       0.4.1
-    ## ✔ ggplot2     4.0.0
-
-    ## ── Conflicts ───────────────────────────────────────────────── fpp3_conflicts ──
-    ## ✖ lubridate::date()    masks base::date()
-    ## ✖ dplyr::filter()      masks stats::filter()
-    ## ✖ tsibble::intersect() masks base::intersect()
-    ## ✖ tsibble::interval()  masks lubridate::interval()
-    ## ✖ dplyr::lag()         masks stats::lag()
-    ## ✖ tsibble::setdiff()   masks base::setdiff()
-    ## ✖ tsibble::union()     masks base::union()
-
-``` r
 library(cansim)       
 library(fredr)         
 library(lmtest)
-```
-
-    ## Loading required package: zoo
-
-    ## 
-    ## Attaching package: 'zoo'
-
-    ## The following object is masked from 'package:tsibble':
-    ## 
-    ##     index
-
-    ## The following objects are masked from 'package:base':
-    ## 
-    ##     as.Date, as.Date.numeric
-
-``` r
 library(ggforce)
 library(stringr)
 library(tidyverse)
-```
+library(scales)
 
-    ## ── Attaching core tidyverse packages ──────────────────────── tidyverse 2.0.0 ──
-    ## ✔ forcats 1.0.0     ✔ readr   2.1.5
-    ## ✔ purrr   1.1.0
-
-    ## ── Conflicts ────────────────────────────────────────── tidyverse_conflicts() ──
-    ## ✖ dplyr::filter()     masks stats::filter()
-    ## ✖ tsibble::interval() masks lubridate::interval()
-    ## ✖ dplyr::lag()        masks stats::lag()
-    ## ℹ Use the conflicted package (<http://conflicted.r-lib.org/>) to force all conflicts to become errors
-
-``` r
 # Load Functions
 source("../functions/tsibble_cansim.R")
 source("../functions/calculate_mode.R")
@@ -117,13 +66,7 @@ yield_table_c <- get_cansim("10-10-0139-01") |>
     Rates = `Financial market statistics`,
     yield = VALUE
   ) 
-```
-
-    ## Accessing CANSIM NDM product 10-10-0139 from Statistics Canada
-
-    ## Parsing data
-
-``` r
+  
 n <- nrow(yield_table_c) / length(unique(yield_table_c$Rates))
   
 yield_table_c <- yield_table_c |>
@@ -149,8 +92,8 @@ ggplot() +
   geom_point(size = 1) +
   labs (
     title = "Government of Canada Securities Yield Curves",
-    x = "Maturity",
-    y = "Yield (%)",
+    x = "",
+    y = "",
     # If creating one plot instead of faceted, this should be Date
     colour = "Day of Year" 
   ) +
@@ -170,6 +113,7 @@ ggplot() +
       ""    # 1Y
     )
   ) +
+  scale_y_continuous(labels = percent_format(scale = 1)) +
   # If creating one plot instead of faceted, this should be just option = "D"
   scale_colour_viridis_c(option = "D",
                          breaks = c(1, 91, 182, 274, 365),
