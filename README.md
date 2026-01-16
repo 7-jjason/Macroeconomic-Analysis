@@ -8,8 +8,6 @@ CPI Analysis
 - cpi_granular_analysis.Rmd
   - Heatmap.
   - By CANSIM hierarchy.
-- cpi_analysis.Rmd
-  - Incomplete PCA and modelling of CPI.
 - inflation_by_income.Rmd
   - Maps inflation to income quintiles and their respective spending habits. 
   - Shows the dollar value of the effect of inflation on each quintile, and in relation to their respective incomes.
@@ -65,7 +63,7 @@ My Forecasting Models
 - Incomplete - nowcasting GDP and CPI DFVAR models.
 
 Replicated Forecasting Models
-- Currently empty.
+- Currently 
 
 
 OTHER FILES
