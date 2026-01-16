@@ -1,6 +1,6 @@
 ---
 title: "inflation_by_income"
-output: html_document
+output: github_document
 ---
 
 # Initialization

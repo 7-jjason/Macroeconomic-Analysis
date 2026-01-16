@@ -1,6 +1,6 @@
 ---
 title: "yield_curve_continuous"
-output: html_document
+output: github_document
 ---
 
 # Initialization

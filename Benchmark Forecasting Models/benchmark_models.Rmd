@@ -1,6 +1,6 @@
 ---
 title: "benchmark_models"
-output: html_document
+output: github_document
 ---
 # Introduction
 

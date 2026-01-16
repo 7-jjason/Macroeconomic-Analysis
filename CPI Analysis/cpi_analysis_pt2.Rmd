@@ -1,6 +1,6 @@
 ---
 title: "cpi_analysis_pt2"
-output: html_document
+output: github_document
 ---
 
 

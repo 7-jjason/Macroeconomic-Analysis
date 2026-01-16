@@ -1,6 +1,6 @@
 ---
 title: "bond_auctions"
-output: html_document
+output: github_document
 ---
 
 # Initialization

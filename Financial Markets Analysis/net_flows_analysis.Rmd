@@ -1,6 +1,6 @@
 ---
 title: "net_flows_analysis"
-output: html_document
+output: github_document
 ---
 
 # Initialize

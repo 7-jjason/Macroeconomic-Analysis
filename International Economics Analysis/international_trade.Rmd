@@ -1,6 +1,6 @@
 ---
 title: "international_trade"
-output: html_document
+output: github_document
 ---
 
 # Initialization
