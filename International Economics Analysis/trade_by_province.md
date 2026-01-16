@@ -69,7 +69,7 @@ canada_map <- get_census(
 )
 ```
 
-    ## Downloading: 3.6 kB     Downloading: 3.6 kB     Downloading: 20 kB     Downloading: 20 kB     Downloading: 80 kB     Downloading: 80 kB     Downloading: 130 kB     Downloading: 130 kB     Downloading: 170 kB     Downloading: 170 kB     Downloading: 270 kB     Downloading: 270 kB     Downloading: 290 kB     Downloading: 290 kB     Downloading: 290 kB     Downloading: 290 kB
+    ## Downloading: 7.6 kB     Downloading: 7.6 kB     Downloading: 32 kB     Downloading: 32 kB     Downloading: 72 kB     Downloading: 72 kB     Downloading: 80 kB     Downloading: 80 kB     Downloading: 85 kB     Downloading: 85 kB     Downloading: 85 kB     Downloading: 85 kB     Downloading: 120 kB     Downloading: 120 kB     Downloading: 170 kB     Downloading: 170 kB     Downloading: 170 kB     Downloading: 170 kB     Downloading: 270 kB     Downloading: 270 kB     Downloading: 290 kB     Downloading: 290 kB     Downloading: 290 kB     Downloading: 290 kB
 
 ``` r
 canada_map <- canada_map |>
@@ -98,7 +98,7 @@ ggplot(mapping) +
   scale_fill_viridis_c(
     option = "D",
     name = "",
-    limits = c(-3.5e+11, 2.5e+11),
+    limits = c(-3.6e+11, 2.5e+11),
     breaks = c(-3e+11, -2e+11, -1e+11, 0e+00, 1e+11, 2e+11),
     labels = c("-300B", "-200B", "-100B", " 0", " 100B", " 200B")
   ) +
@@ -106,7 +106,7 @@ ggplot(mapping) +
     ~ NAPCS
     ) +
   labs(
-    title = "Canadian Trade Balance in Billions of CAD\nby Province/Territory, Jan. - Aug. 2025",
+    title = "Canadian Trade Balance in Billions of CAD\nby Province/Territory, Jan. - Oct. 2025",
     caption = "Statistics Canada. Table 12-10-0175-01.\nInternational merchandise trade by province,\ncommodity, and principal trading partners (x 1,000)."
   ) +
   theme_minimal() +
