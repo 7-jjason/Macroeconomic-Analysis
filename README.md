@@ -63,7 +63,7 @@ My Forecasting Models
 - Incomplete - nowcasting GDP and CPI DFVAR models.
 
 Replicated Forecasting Models
-- 
+- Incomplete.
 
 
 OTHER FILES
