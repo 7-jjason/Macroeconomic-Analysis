@@ -55,7 +55,7 @@ Labour Analysis
 FORECASTING 
 
 Benchmark Forecasting Models 
-- Uses cross-validation on a variety of benchmark models (Naive, AR, Intuitive VAR's).
+- Uses cross-validation on a variety of benchmark models (Naive, AR, Intuitive VAR's) to get benchmark forecast errors.
 
 My Forecasting Models
 - Monthly and quarterly GDP and CPI VARX models.
@@ -63,7 +63,7 @@ My Forecasting Models
 - Incomplete - nowcasting GDP and CPI DFVAR models.
 
 Replicated Forecasting Models
-- Currently 
+- 
 
 
 OTHER FILES
