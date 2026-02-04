@@ -1,3 +1,5 @@
+# Collect Energy Information Association (EIA) Data
+
 nat_gas_storage_wkly <- read.csv("https://ir.eia.gov/ngs/wngsr.csv",
                                  sep = ",",
                                  header = FALSE,
@@ -14,6 +16,3 @@ nat_gas_storage_wkly_df <- data.frame(
   
 )
   
-
-  
-# cols: date, region, vairables

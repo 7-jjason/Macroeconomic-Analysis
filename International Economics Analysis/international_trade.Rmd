@@ -29,7 +29,8 @@ source("../functions/calculate_mode.R")
 # Collect and Clean Data
 ```{r}
 # Data Collection
-start_date <- as.Date("2020-07-01")
+start_date <- floor_date(Sys.Date(), unit = "year") - years(6) + months(6)
+  as.Date("2020-07-01")
 
 # Collect
 trade <- get_cansim("12-10-0011-01") |>

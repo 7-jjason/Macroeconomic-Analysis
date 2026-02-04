@@ -21,6 +21,8 @@ output: github_document
        what wti, us gdp, target rate, and market cap. / total revenue are
        in "normal" times. - normal times could be the VAR forecast as it
        reverts to the mean.
+    ii) set exogenous variables to flat forecasted values if not manually 
+        changed
 
 # Initialize 
 ```{r}
@@ -42,7 +44,6 @@ library(fable)
 library(tempdisagg)
 library(readxl)
 library(MTS)
-# library(vars)
 
 # Load Functions
 source("../Functions/tsibble_cansim.R")
@@ -133,7 +134,7 @@ wti_fc <- read.csv('Data/West_Texas_Intermediate_Crude_Oil_Spot_Price.csv',
   mutate(date = as.Date(paste0("01 ", date), format = "%d %b %Y"),
          id = row_number()) |>
   na.omit() |>
-  filter(date >= as.Date("2025-07-01")) |>
+  filter(date >= floor_date(Sys.Date(), "month")) |>
   arrange(desc(id)) |>
   dplyr::select(date, WTI = WTI.Spot.Price)
 ```

@@ -64,7 +64,7 @@ cpi_weights <- get_cansim("18-10-0007-01") |>
     `Hierarchy for Products and product groups`
   ) |>
   filter(
-    Date >= as.Date("2020-01-01"),
+    Date >= floor_date(Sys.Date(), unit = "year") - years(5),
     GEO == "Canada",
     `Price period of weight` == "Weight at basket reference period prices",
     `Geographic distribution of weight` == "Distribution to selected geographies"
@@ -143,6 +143,7 @@ for (i in 1:nrow(weight_list)) {
     # change time to match start of use of CPI weight 
     filt_df <- temp_df |>
       mutate(`Weight Year` = case_when(
+        # Starting year
         Date >= as.Date("2020-01-01") & Date < as.Date("2021-01-01") ~ as.Date("2020-05-01"),
         Date >= as.Date("2021-01-01") & Date < as.Date("2022-01-01") ~ as.Date("2021-05-01"),
         Date >= as.Date("2022-01-01") & Date < as.Date("2023-01-01") ~ as.Date("2022-05-01"),
@@ -150,6 +151,7 @@ for (i in 1:nrow(weight_list)) {
         Date >= as.Date("2024-01-01") & Date < as.Date("2025-01-01") ~ as.Date("2024-05-01"),
         Date >= as.Date("2025-01-01") & Date < as.Date("2026-01-01") ~ as.Date("2025-05-01"),
         Date >= as.Date("2026-01-01") & Date < as.Date("2027-01-01") ~ as.Date("2026-05-01"),
+        Date >= as.Date("2027-01-01") & Date < as.Date("2028-01-01") ~ as.Date("2026-05-01"),
         TRUE ~ Date
       )) |>
       filter(`Weight Year` == as.Date(temp_date)) 
@@ -182,7 +184,7 @@ cpi_wt <- weight_list |>
     Status,
     Total
   ) |>
-  filter(Date >= as.Date("2020-05-01"))
+  filter(Date >= floor_date(Sys.Date(), unit = "year") - years(5) + months(4))
 ```
 
 # Clean Rates
@@ -205,7 +207,9 @@ cpi_rt <- cpi_nonsa_raw |>
            Date >= as.Date("2024-05-01") & Date < as.Date("2025-05-01") ~ 
              as.Date("2023-05-01"),
            Date >= as.Date("2025-05-01") & Date < as.Date("2026-05-01") ~ 
-             as.Date("2024-05-01")
+             as.Date("2024-05-01"),
+           Date >= as.Date("2026-05-01") & Date < as.Date("2027-05-01") ~
+             as.Date("2025-05-01")
          )) |>
   dplyr::select(
     Date, 
@@ -213,7 +217,7 @@ cpi_rt <- cpi_nonsa_raw |>
     `Products and product groups`,
     Index = val_norm
   ) |>
-  filter(Date >= as.Date("2020-05-01"))
+  filter(Date >= floor_date(Sys.Date(), unit = "year") - years(5) + months(4))
 ```
 
 # Map Weights to Rates
@@ -916,7 +920,7 @@ cpi <- cpi|>
 ```{r}
 p <- ggplot() +
   geom_boxplot(
-    data = cpi |> filter(Date >= as.Date("2022-05-01")),
+    data = cpi |> filter(Date >= floor_date(Sys.Date(), unit = "year") - years(4) + months(4)),
     aes(
       x = Date,
       y = `YoY Rate`,
@@ -956,7 +960,7 @@ pages <- ceiling(n_distinct(cpi$`Level 3 Products and product groups`) / 2)
 for (plot in 1:pages) {
   q <- ggplot() +
     geom_boxplot(
-      data = cpi |> filter(Date >= as.Date("2022-05-01")),
+      data = cpi |> filter(Date >= floor_date(Sys.Date(), unit = "year") - years(4) + months(4)),
       aes(
         x = Date,
         y = `YoY Rate`,
@@ -984,7 +988,7 @@ for (plot in 1:pages) {
 ```{r}
 g <- ggplot() +
   geom_tile(
-    data = cpi  |> filter(Date >= as.Date("2022-05-01")),
+    data = cpi  |> filter(Date >= floor_date(Sys.Date(), unit = "year") - years(4) + months(4)),
     aes(
       x = Date,
       y = `Products and product groups`,

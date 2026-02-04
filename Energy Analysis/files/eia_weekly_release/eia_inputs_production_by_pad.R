@@ -1,5 +1,9 @@
 rm(list = ls())
 
+library(tidyverse)
+library(janitor)
+library(tibble)
+
 inputs_production_pad <- read.csv("https://ir.eia.gov/wpsr/table2.csv",
                                   header=FALSE, 
                                   stringsAsFactors=FALSE, 
@@ -55,7 +59,7 @@ inputs_production_pad_update <- inputs_production_pad_clean %>%
          group_2 = helper) 
 
 # call old data
-old <- readRDS("data/inputs_production_pad.RDS")
+old <- readRDS("Energy Analysis/data/inputs_production_pad.RDS")
 # update data
 updated <- bind_rows(old, inputs_production_pad_update)
 # save over old data

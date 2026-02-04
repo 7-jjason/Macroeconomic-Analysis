@@ -39,7 +39,7 @@ cpi <- get_cansim("18-10-0004-01")
 
 ```{r}
 # Set filter date equal to earliest date in household spending by income quintile data.
-filtDate <- as.Date("2020-01-01")
+filtDate <- floor_date(Sys.Date(), unit = "year") - years(5)
 
 # Clean household spending by income quintile into income and savings data.
 hh_income <- spend_wt |>
@@ -333,11 +333,15 @@ p1 <- ggplot() +
   ) +
   guides(colour = guide_legend(nrow = 1))
 
-p1
+
+date_lim_1 <- floor_date(Sys.Date(), unit = "year")
+date_lim_2 <- max(cpi$date)
+
+p1 
 p12 <- p1 + 
   scale_x_date(date_breaks = "2 months",
                date_labels = "%Y\n%b",
-               limits = c(as.Date("2024-01-01"), as.Date("2025-04-01")),
+               limits = c(date_lim_1, date_lim_2),
                expand = c(0, 0)) 
 p12
 
@@ -376,7 +380,7 @@ p2
 p22 <- p2 + 
   scale_x_date(date_breaks = "2 months",
                date_labels = "%Y\n%b",
-               limits = c(as.Date("2024-01-01"), as.Date("2025-04-01")), 
+               limits = c(date_lim_1, date_lim_2), 
                expand = c(0, 0)) +
   scale_y_continuous(breaks = seq(-0.5, 1, 0.5), limits = c(-0.5,1))
 p22
@@ -415,7 +419,7 @@ p3
 p32 <- p3 + 
   scale_x_date(date_breaks = "2 months",
                date_labels = "%Y\n%b",
-               limits = c(as.Date("2024-01-01"), as.Date("2025-04-01")),
+               limits = c(date_lim_1, date_lim_2),
                expand = c(0, 0)) +
   scale_y_continuous(limits = c(-0.5, 2.5))
 p32
@@ -443,7 +447,7 @@ p4 <- ggplot() +
     date_breaks = "6 months",
     date_labels = "%Y\n%b",
     expand = c(0, 0),
-    limits = c(as.Date("2021-01-01"), as.Date("2025-04-01"))
+    limits = c(date_lim_1, date_lim_2)
   ) +
   scale_colour_brewer(type = "qual", palette = "Set1") +
   theme_minimal() +
@@ -460,7 +464,7 @@ p4
 p42 <- p4 + 
   scale_x_date(date_breaks = "2 months",
                date_labels = "%Y\n%b",
-               limits = c(as.Date("2024-01-01"), as.Date("2025-04-01")),
+               limits = c(date_lim_1, date_lim_2),
                expand = c(0, 0)) 
 p42
 ```

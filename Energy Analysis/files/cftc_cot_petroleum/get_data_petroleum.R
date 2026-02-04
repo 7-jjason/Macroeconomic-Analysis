@@ -1,87 +1,143 @@
-# Get Data
-updated_data <- readRDS("data/cftc_petroleum_dynamically_updated.rds")
+# source("Functions/extract_split.R")
 
-# Get Data by Commodity and Split
-usgc_hsfo <- extract_split(updated_data, 
-                           "USGC HSFO (PLATTS)", 
-                           "split 1") |>
-  pivot_longer(cols = -c(date, Statistic, Recency),
-               names_to = "Variables",
-               values_to = "Values")
-wti <- extract_split(updated_data,
+# Get Data
+updated_data_pet <- readRDS("Energy Analysis/data/cftc_petroleum_dynamically_updated.rds")
+
+# WTI
+wti <- extract_split(updated_data_pet,
                      "WTI FINANCIAL CRUDE OIL - NEW YORK MERCANTILE EXCHANGE",
                      "split 1") |>
   pivot_longer(cols = -c(date, Statistic, Recency),
                names_to = "Variables",
                values_to = "Values")
-brent <- extract_split(updated_data,
+
+# WTI LIGHT SWEET
+wti_ls <- extract_split(updated_data_pet,
+                        "CRUDE OIL, LIGHT SWEET-WTI - ICE FUTURES EUROPE",
+                        "split 1") |>
+  pivot_longer(cols = -c(date, Statistic, Recency),
+               names_to = "Variables",
+               values_to = "Values")
+
+# BRENT
+brent <- extract_split(updated_data_pet,
                        "BRENT LAST DAY - NEW YORK MERCANTILE EXCHANGE",
                        "split 1") |>
   pivot_longer(cols = -c(date, Statistic, Recency),
                names_to = "Variables",
                values_to = "Values")
-wti_brent <- extract_split(updated_data,
-                           "",
-                           "split 1")
-wti_brent_time <- extract_split(updated_data,
+
+# WTI/BRENT CALENDAR
+wti_brent_time <- extract_split(updated_data_pet,
                                 "WTI-BRENT CALENDAR - NEW YORK MERCANTILE EXCHANGE",
                                 "split 1") |>
   pivot_longer(cols = -c(date, Statistic, Recency),
                names_to = "Variables",
                values_to = "Values")
-wcs_wti <- extract_split(updated_data, 
+
+# WCS/WTI
+wcs_wti <- extract_split(updated_data_pet, 
                          "CRUDE DIFF-WCS HOUSTON/WTI 1ST - ICE FUTURES ENERGY DIV",
                          "split 1") |>
   pivot_longer(cols = -c(date, Statistic, Recency),
                names_to = "Variables",
                values_to = "Values")
-rbob <- extract_split(updated_data,
+
+# RBOB
+rbob <- extract_split(updated_data_pet,
                       "GASOLINE RBOB - NEW YORK MERCANTILE EXCHANGE",
                       "split 1") |>
   pivot_longer(cols = -c(date, Statistic, Recency),
                names_to = "Variables",
                values_to = "Values")
 
+# GASOLINE CRACK - RBOB/BRENT
+gas_crack <- extract_split(updated_data_pet,
+                           "GASOLINE CRK-RBOB/BRENT 1st - ICE FUTURES ENERGY DIV",
+                           "split 1") |>
+  pivot_longer(cols = -c(date, Statistic, Recency),
+               names_to = "Variables",
+               values_to = "Values")
+
+# ETHANOL
+ethanol <- extract_split(updated_data_pet,
+                         "ETHANOL - NEW YORK MERCANTILE EXCHANGE",
+                         "split 1") |>
+  pivot_longer(cols = -c(date, Statistic, Recency),
+               names_to = "Variables",
+               values_to = "Values")
+
+# NAT GAS
+updated_data_ng <- readRDS("Energy Analysis/data/cftc_nat_gas_dynamically_updated.rds")
+nat_gas_ice_ld1 <- extract_split(updated_data_ng,
+                                 "NAT GAS ICE LD1 - ICE FUTURES ENERGY DIV",
+                                 "split 1") |>
+  pivot_longer(cols = -c(date, Statistic, Recency),
+               names_to = "Variables",
+               values_to = "Values")
+
+updated_data_ag <- readRDS("Energy Analysis/data/cftc_ag_dynamically_updated.rds")
+corn <- extract_split(updated_data_ag,
+                      "CORN - CHICAGO BOARD OF TRADE",
+                      "split 1") |>
+  pivot_longer(cols = -c(date, Statistic, Recency),
+               names_to = "Variables",
+               values_to = "Values")
+
+
 # See All Commodities Across Time
-lapply(updated_data, names)
+# lapply(updated_data_pet, names)
 # See Unique Commodities
-unique(unlist(lapply(updated_data, names)))
+# unique(unlist(lapply(updated_data_pet, names)))
 
-# Prepare Plot Data
-plot_data <- wcs_wti_long |> filter(Statistic == "Changes in Commitments from Last Week (100 CUBIC METERS)",
-                                    date >= as.Date("2025-10-01"))
-
-plot_data <- multi_join(
-  wti |> 
-    filter(Statistic == "Changes in Commitments from Last Week (100 CUBIC METERS)",
-           date >= as.Date("2025-10-01")) |>
+# Prepare Plot Data 
+plot_data_pet <- multi_join(
+  wti |> filter(Statistic == "Changes in Commitments from Last Week (100 CUBIC METERS)",
+                    date >= as.Date("2025-11-01")) |>
     mutate(Group = "WTI"),
-  brent |> 
-    filter(Statistic == "Changes in Commitments from Last Week (100 CUBIC METERS)",
-           date >= as.Date("2025-10-01")) |>
-    mutate(Group = "Brent")
-  # wti_brent |> filter(Statistic == "Changes in Commitments from Last Week (100 CUBIC METERS)",
-  #                     date >= as.Date("2025-10-01")) |>
-  #   mutate(Group = "WTI / Brent")
+  brent |> filter(Statistic == "Changes in Commitments from Last Week (100 CUBIC METERS)",
+                    date >= as.Date("2025-11-01")) |>
+    mutate(Group = "Brent"),
+  rbob |> filter(Statistic == "Changes in Commitments from Last Week (100 CUBIC METERS)",
+                    date >= as.Date("2025-11-01")) |>
+    mutate(Group = "RBOB"),
+  ethanol |> filter(Statistic == "Changes in Commitments from Last Week (100 CUBIC METERS)",
+                    date >= as.Date("2025-11-01")) |>
+    mutate(Group = "Ethanol"),
+  nat_gas_ice_ld1 |> filter(Statistic == "Changes in Commitments from Last Week (2500 MMBtus)",
+                            date >= as.Date("2025-11-01")) |>
+    mutate(Group = "Natural Gas\n(scaled /10)",
+           Values = Values / 10)
 )
+
+plot_data_ethanol <- multi_join(
+  wti |> mutate(Group = "WTI"),
+  brent |> mutate(Group = "Brent"),
+  rbob |> mutate(Group = "RBOB"),
+  ethanol  |> mutate(Group = "Ethanol"),
+  corn |> mutate(Group = "Corn")
+) |> 
+  filter(Statistic %in% c("Changes in Commitments from Last Week (100 CUBIC METERS)",
+                          "Changes in Commitments from Last Week (Contracts of Varying Amounts by Commodity)"),
+            date >= as.Date("2025-12-01"))
 
 
 ggplot() +
-  geom_area(
-    data = plot_data,
+  geom_path(
+    data = plot_data_pet,
     aes(
       x = date,
       y = Values,
-      fill = Group,
+      colour = Group,
       group = Group
-    )
+    ),
+    linewidth = 1
   ) + 
   labs(
     # need to change the commodity each time - can fix it but first have to 
     # include the commodity name in the df somehow
     title = paste0("Change in Commitments from Last Week, Published ", 
-                   format(max(plot_data$date, na.rm = TRUE), "%B %d, %Y"),
-                   ".\nWTI; Brent; WTI / Brent"),
+                   max(plot_data$date, na.rm = TRUE)),
     x = "",
     y = "x100 Cubic Meters",
   ) +
@@ -89,4 +145,7 @@ ggplot() +
                     labels = as.character(plot_data$date)) +
   theme_minimal() +
   theme(axis.text.x = element_text(angle = 90)) + 
-  facet_wrap(~Variables, scales = "free_y") 
+  facet_wrap(~Variables, 
+             scales = "free_y", 
+             ncol = 3,
+             labeller = label_wrap_gen(width = 30)) 

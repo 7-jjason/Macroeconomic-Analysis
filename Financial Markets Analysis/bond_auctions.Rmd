@@ -128,7 +128,7 @@ cmb <- cmb_auctions[[4]] |>
 
 ```{r, fig.height = 8, fig.width = 11, warning=FALSE}
 
-filterDate <- as.Date("2020-01-01")
+filterDate <- floor_date(Sys.Date(), unit = "year") - years(6)
 
 # Plot Bond Data
 ggplot() +

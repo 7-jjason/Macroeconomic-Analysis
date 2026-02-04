@@ -31,11 +31,11 @@ for (i in 1:length(new_urls)) {
   Sys.sleep(0.1)
 }
 
-nat_gas_urls[[466]] <- nat_gas_urls[[466]][2]
+nat_gas_urls[[469]] <- nat_gas_urls[[469]][2]
 nat_gas_urls <- nat_gas_urls[lengths(nat_gas_urls) > 0]
   
 # Save URLS
-saveRDS(nat_gas_urls, file = "data/cftc_nat_gas_url_list.rds")
+saveRDS(nat_gas_urls, file = "Energy Analysis/data/cftc_nat_gas_url_list.rds")
 
 
 # Base URL for CSVs
@@ -67,7 +67,7 @@ for (i in 1:length(nat_gas_urls)) {
   Sys.sleep(1)
 }
 # Save Historical Data
-saveRDS(nat_gas_historical, file = "data/cftc_nat_gas_historical_data.rds")
+saveRDS(nat_gas_historical, file = "Energy Analysis/data/cftc_nat_gas_historical_data.rds")
 
 
 # Function to Clean Historical Data
@@ -214,8 +214,6 @@ nat_gas_historical_clean <- lapply(seq_along(nat_gas_historical), function(i) {
   clean_nat_gas_data(nat_gas_historical[[i]])
 })
 
-temp <- nat_gas_historical_clean
-
 # Name by Date (from the URL or first commodity's date)
 url_dates_vector <- nat_gas_urls |>
   sapply(function(x) {
@@ -243,5 +241,5 @@ nat_gas_historical_clean <- lapply(nat_gas_historical_clean, function(outer) {
 # organize by date
 nat_gas_historical_clean <- nat_gas_historical_clean[order(names(nat_gas_historical_clean), decreasing = TRUE)]
 # Save cleaned data
-saveRDS(nat_gas_historical_clean, file = "data/cftc_nat_gas_historical_clean.rds")
+saveRDS(nat_gas_historical_clean, file = "Energy Analysis/data/cftc_nat_gas_historical_clean.rds")
 

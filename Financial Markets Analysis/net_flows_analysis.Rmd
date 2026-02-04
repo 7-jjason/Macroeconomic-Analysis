@@ -31,7 +31,7 @@ source("../Other Files/fred_api_key.R")
 # Data Collection and Cleaning
 
 ```{r}
-startDate <- "2024-01-01"
+startDate <- floor_date(Sys.Date(), unit = "year") - years(2)
 
 # Uncertainty Index
 uncert <- tsibble_fred("CANEPUINDXM") |>

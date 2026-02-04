@@ -31,11 +31,11 @@ for (i in 1:length(new_urls)) {
   Sys.sleep(0.1)
 }
 
-petroleum_urls[[466]] <- petroleum_urls[[466]][2]
+petroleum_urls[[469]] <- petroleum_urls[[469]][2]
 petroleum_urls <- petroleum_urls[lengths(petroleum_urls) > 0]
   
 # Save URLS
-saveRDS(petroleum_urls, file = "data/cftc_petroleum_url_list.rds")
+saveRDS(petroleum_urls, file = "Energy Analysis/data/cftc_petroleum_url_list.rds")
 
 
 # Base URL for CSVs
@@ -67,8 +67,7 @@ for (i in 1:length(petroleum_urls)) {
   Sys.sleep(1)
 }
 # Save Historical Data
-saveRDS(petroleum_historical, file = "data/cftc_petroleum_historical_data.rds")
-
+saveRDS(petroleum_historical, file = "Energy Analysis/data/cftc_petroleum_historical_data.rds")
 
 # Function to Clean Historical Data
 clean_petroleum_data <- function(petroleum_preformatted) {
@@ -215,5 +214,5 @@ names(petroleum_historical_clean) <- url_dates
 # organize by date
 petroleum_historical_clean <- petroleum_historical_clean[order(names(petroleum_historical_clean), decreasing = TRUE)]
 # Save cleaned data
-saveRDS(petroleum_historical_clean, file = "data/cftc_petroleum_historical_clean.rds")
+saveRDS(petroleum_historical_clean, file = "Energy Analysis/data/cftc_petroleum_historical_clean.rds")
 

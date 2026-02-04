@@ -1,53 +1,41 @@
+source("Functions/extract_split.R")
+source("Functions/max_multi_join.R")
+
 # Get Data
-# updated_data <- readRDS("data/cftc_petroleum_dynamically_updated.rds")
+updated_data_ng <- readRDS("Energy Analysis/data/cftc_nat_gas_dynamically_updated.rds")
 
 # Get Data by Commodity and Split
-nat_gas_nyme <- extract_split(updated_data, 
+nat_gas_nyme <- extract_split(updated_data_ng, 
                               "NAT GAS NYME - NEW YORK MERCANTILE EXCHANGE", 
                               "split 1") |>
   pivot_longer(cols = -c(date, Statistic, Recency),
                names_to = "Variables",
                values_to = "Values")
-henry_hub <- extract_split(updated_data,
+
+henry_hub <- extract_split(updated_data_ng,
                            "HENRY HUB - NEW YORK MERCANTILE EXCHANGE",
                            "split 1") |>
   pivot_longer(cols = -c(date, Statistic, Recency),
                names_to = "Variables",
                values_to = "Values")
-hendry_hub_basis <- extract_split(updated_data,
-                                  "HENRY HUB BASIS - ICE FUTURES ENERGY DIV",
-                                  "split 1")
-hendry_hub_index <- extract_split(updated_data,
-                                  "HENRY HUB INDEX - ICE FUTURES ENERGY DIV",
-                                  "split 1")
-waha_basis <- extract_split(updated_data,
-                            "WAHA FIN BASIS - ICE FUTURES ENERGY DIV",
-                            "split 1") |>
-  pivot_longer(cols = -c(date, Statistic, Recency),
-               names_to = "Variables",
-               values_to = "Values")
-hsc_basis <- extract_split(updated_data,
-                           "HSC FIN BASIS - ICE FUTURES ENERGY DIV",
-                           "split 1")
-propane_nyme <- extract_split(updated_data,
-                              "PROPANE - NEW YORK MERCANTILE EXCHANGE",
-                              "split 1") |>
-  pivot_longer(cols = -c(date, Statistic, Recency),
-               names_to = "Variables",
-               values_to = "Values")
 
+nat_gas_ice_ld1 <- extract_split(updated_data_ng,
+                                 "NAT GAS ICE LD1 - ICE FUTURES ENERGY DIV",
+                                 "split 1") |>
+  pivot_longer(cols = -c(date, Statistic, Recency),
+               names_to = "Variables",
+               values_to = "Values")
 
 # See All Commodities Across Time
-lapply(updated_data, names)
+lapply(updated_data_ng, names)
 # See Unique Commodities
-unique(unlist(lapply(updated_data, names)))
+unique(unlist(lapply(updated_data_ng, names)))
 
 # Prepare Plot Data
-
-plot_data <- multi_join(
+plot_data_nat_gas <- multi_join(
   henry_hub |> mutate(Group = "HH"),
   nat_gas_nyme |> mutate(Group = "NG"),
-  propane_nyme |> mutate(Group = "PR")
+  nat_gas_ice_ld1 |> mutate(Group = "PR")
 ) |>
   filter(
     Statistic == "Changes in Commitments from Last Week (2500 MMBtus)",
@@ -57,7 +45,7 @@ plot_data <- multi_join(
 
 ggplot() +
   geom_line(
-    data = plot_data,
+    data = plot_data_nat_gas,
     aes(
       x = date,
       y = Values,
@@ -79,4 +67,7 @@ ggplot() +
                     labels = as.character(plot_data$date)) +
   theme_minimal() +
   theme(axis.text.x = element_text(angle = 90)) + 
-  facet_wrap(~Variables, scales = "free_y", ncol = 3) 
+  facet_wrap(~Variables, 
+             scales = "free_y", 
+             ncol = 3,
+             labeller = label_wrap_gen(width = 30)) 

@@ -23,9 +23,11 @@ library(viridisLite)
 ```{r}
 trade <- get_cansim("12-10-0175-01") 
 
+filtDate <- floor_date(Sys.Date(), unit = "year") - year(1)
+
 trade_cl <- trade |>
   filter(
-    Date >= as.Date("2025-01-01"),
+    Date >= filtDate,
     GeoUID %in% c("10", "11", "12", "13", "24", "35",
                   "46", "47", "48", "59", "60", "61", "62")
   ) |>
@@ -103,7 +105,7 @@ ggplot(mapping) +
     ~ NAPCS
     ) +
   labs(
-    title = "Canadian Trade Balance in Billions of CAD\nby Province/Territory, Jan. - Oct. 2025",
+    title = "Canadian Trade Balance in Billions of CAD\nby Province/Territory, Jan. 2025 - Present",
     caption = "Statistics Canada. Table 12-10-0175-01.\nInternational merchandise trade by province,\ncommodity, and principal trading partners (x 1,000)."
   ) +
   theme_minimal() +

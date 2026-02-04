@@ -1,11 +1,6 @@
 # Commodity Futures Trading Commission (CFTC) 
 # Disaggregated Futures-and-Options - Combined - Long Format
-# get the date in the title so when i webscrape, it just adds new files as new lists instead of listception
-# nevermind - do listception and name the lists with the date
 
-# build a program that webscrapes from https://www.cftc.gov/MarketReports/CommitmentsofTraders/HistoricalViewable/index.htm
-
-# Petroleum and Products 
 petroleum_page <- read_html("https://www.cftc.gov/dea/options/petroleum_lof.htm")
 
 # Get preformatted text
@@ -169,15 +164,8 @@ new_date <- petroleum_list[[1]][[1]][2] |>
   as.Date()
 
 # Load Old Data
-old_data <- readRDS("data/cftc_petroleum_historical_clean.rds")
+old_data <- readRDS("Energy Analysis/data/cftc_petroleum_historical_clean.rds")
 # Combine with New
 updated_data <- c(setNames(list(petroleum_list), new_date), old_data)
 # Save Combined
-saveRDS(updated_data, "data/cftc_petroleum_dynamically_updated.rds")
-
-
-# Natural Gas and Products 
-
-# Electricity
-
-# Metals and Other
+saveRDS(updated_data, "Energy Analysis/data/cftc_petroleum_dynamically_updated.rds")

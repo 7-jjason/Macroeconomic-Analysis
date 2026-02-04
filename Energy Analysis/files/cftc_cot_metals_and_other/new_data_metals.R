@@ -1,57 +1,53 @@
 # Commodity Futures Trading Commission (CFTC) 
 # Disaggregated Futures-and-Options - Combined - Long Format
-# get the date in the title so when i webscrape, it just adds new files as new lists instead of listception
-# nevermind - do listception and name the lists with the date
 
-# build a program that webscrapes from https://www.cftc.gov/MarketReports/CommitmentsofTraders/HistoricalViewable/index.htm
-
-# Petroleum and Products 
-petroleum_page <- read_html("https://www.cftc.gov/dea/options/petroleum_lof.htm")
+# Natural Gas and Products 
+other_page <- read_html("https://www.cftc.gov/dea/options/other_lof.htm")
 
 # Get preformatted text
-petroleum_preformatted <- petroleum_page |>
+other_preformatted <- other_page |>
   html_nodes("pre") |>
   html_text()
 
 # Split into lines
-petroleum_split <- str_split(petroleum_preformatted, "\n")[[1]] 
+other_split <- str_split(other_preformatted, "\n")[[1]] 
 
 # Turn into dataframe
-petroleum_df <- as.data.frame(petroleum_split) |>
+other_df <- as.data.frame(other_split) |>
   # Remove first two lines
   filter(
     row_number() >= 3
     ) |>
   mutate(
     # Mark rows that are solely carriage returns
-    is_break = petroleum_split == "\r" | trimws(petroleum_split) == "",
+    is_break = other_split == "\r" | trimws(other_split) == "",
     # Create a group number that increments at each break (+ 1 just to index from 1)
     group = cumsum(is_break) + 1
     ) 
 
 # Turn into list
-petroleum_list <- petroleum_df |> 
+other_list <- other_df |> 
   # Call non-empty rows
   filter(!is_break) %>%
   # Split by group
   split(.$group) |>
   # Remove is_break column
   lapply(function(x) {
-    x <- select(x, petroleum_split) |>
+    x <- select(x, other_split) |>
       mutate(row_n = row_number(),
              type = case_when(
                row_n == 1 ~ "Commodity",
                row_n == 2 ~ "Title and Date",
-               row_n %in% c(11:13) ~ "Positions (100 CUBIC METERS)",
-               row_n == 16 ~ "Changes in Commitments from Last Week (100 CUBIC METERS)",
+               row_n %in% c(11:13) ~ "Positions (Contracts of Varying Amounts by Commodity)",
+               row_n == 16 ~ "Changes in Commitments from Last Week (Contracts of Varying Amounts by Commodity)",
                row_n %in% c(19:21) ~ "Percent of Open Interest Represented by Each Category of Trader",
                row_n %in% c(24:26) ~ "Number of Traders in Each Category",
                row_n %in% c(33:35) ~ "Percent of Open Interest Held by the Indicated Number of the Largest Traders",
                TRUE ~ NA_character_
              ),
              to_split = case_when(
-               type %in% c("Positions (100 CUBIC METERS)", 
-                           "Changes in Commitments from Last Week (100 CUBIC METERS)",
+               type %in% c("Positions (Contracts of Varying Amounts by Commodity)", 
+                           "Changes in Commitments from Last Week (Contracts of Varying Amounts by Commodity)",
                            "Percent of Open Interest Represented by Each Category of Trader", 
                            "Number of Traders in Each Category") ~ "split 1",
                type == "Percent of Open Interest Held by the Indicated Number of the Largest Traders" ~ "split 2",
@@ -79,10 +75,10 @@ petroleum_list <- petroleum_df |>
       Code, 
       Title
     )
-
+    
     x[[2]] <- x[[2]] |>
       separate_wider_position(
-        petroleum_split,
+        other_split,
         widths = c(
           "Type" = 5,
           1,
@@ -125,7 +121,7 @@ petroleum_list <- petroleum_df |>
              across(-c("type", "Type"), ~str_replace_all(.x, ",", "") |> as.numeric()))
 
     x[[3]] <- x[[3]] |>
-      separate_wider_position(petroleum_split,
+      separate_wider_position(other_split,
                               widths = c(
         "Type" = 5,
         18,
@@ -159,21 +155,18 @@ petroleum_list <- petroleum_df |>
     x  
     }) 
 
-names(petroleum_list) <- sapply(petroleum_list, function(x) {
+names(other_list) <- sapply(other_list, function(x) {
   x$Identifier$Commodity
 })
 
 # Find Date from
-new_date <- petroleum_list[[1]][[1]][2] |>
+new_date <- other_list[[1]][[1]][2] |>
   pull() |>
   as.Date()
 
 # Load Old Data
-old_data <- readRDS("data/cftc_petroleum_historical_clean.rds")
+old_data <- readRDS("Energy Analysis/data/cftc_other_historical_clean.rds")
 # Combine with New
-updated_data <- c(setNames(list(petroleum_list), new_date), old_data) 
+updated_data <- c(setNames(list(other_list), new_date), old_data)
 # Save Combined
-saveRDS(updated_data, "data/cftc_petroleum_dynamically_updated.rds")
-
-
-
+saveRDS(updated_data, "Energy Analysis/data/cftc_other_dynamically_updated.rds")

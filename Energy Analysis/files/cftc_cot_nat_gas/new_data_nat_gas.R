@@ -165,8 +165,8 @@ new_date <- nat_gas_list[[1]][[1]][2] |>
   as.Date()
 
 # Load Old Data
-old_data <- readRDS("data/cftc_nat_gas_historical_clean.rds")
+old_data <- readRDS("Energy Analysis/data/cftc_nat_gas_historical_clean.rds")
 # Combine with New
 updated_data <- c(setNames(list(nat_gas_list), new_date), old_data)
 # Save Combined
-saveRDS(updated_data, "data/cftc_nat_gas_dynamically_updated.rds")
+saveRDS(updated_data, "Energy Analysis/data/cftc_nat_gas_dynamically_updated.rds")
