@@ -20,7 +20,6 @@ library(stringr)
 library(tidyverse)
 
 # Load Functions
-source("../functions/tsibble_cansim.R")
 source("../functions/calculate_mode.R")
 source("../functions/max_multi_join.R")
 ```
@@ -30,7 +29,6 @@ source("../functions/max_multi_join.R")
 ```{r}
 
 dates <- c(
-  floor_date(Sys.Date(), "month"),              # Current month 1st
   floor_date(Sys.Date(), "month") - months(1),  # 1 month ago
   floor_date(Sys.Date(), "month") - months(2),  # 2 months ago
   floor_date(Sys.Date(), "month") - months(3),  # 3 months ago
@@ -39,9 +37,8 @@ dates <- c(
   floor_date(Sys.Date(), "month") - months(12)  # 1 year ago
 )
 
-n <- length(dates)
-
-maturity <- c(
+# Follows CANSIM ordering of securities
+maturity_years <- c(
   2, 
   3, 
   5, 
@@ -73,7 +70,7 @@ yield_table <- get_cansim("10-10-0122-01") |>
                    # from statcan or boc. capitalIQ might have something but
                    # you have to be on ualberta wifi to pull their data
                    # this vector is an avg of longer term bonds
-    )
+    ) 
   ) |>
   dplyr::select(
     Date,
@@ -81,13 +78,13 @@ yield_table <- get_cansim("10-10-0122-01") |>
     yield = VALUE
   ) |>
   mutate(
-    maturity = round(rep(maturity, n), 2)
+    maturity = rep(round(maturity_years, 3), n_distinct(Date))
   )
 ```
 
 # Plot Yield Curve
 
-```{r, fig.width = 11}
+```{r yield_curve_last_year, fig.width = 11}
 ggplot(
   yield_table,
   aes(
@@ -105,7 +102,7 @@ ggplot(
     colour = "Date"
   ) +
   scale_x_continuous(
-    breaks = maturity,
+    breaks = maturity_years,
     labels = c(
       "2Y",
       "3Y",
@@ -131,8 +128,7 @@ ggplot(
       max(yield_table$yield) + 0.1
       )
     ) +
-  scale_colour_viridis_d(option = "D") +
+  scale_colour_viridis_d(option = "D", direction = 1) +
   theme_minimal() 
 ```
 
-Because of the dip during the shortest maturities, it seems that investors expect the Bank of Canada to soon cut the interest rate. It occurs again at 3 years, suggesting there's reason for shorter returns compounding between 2 years and 3. Investors are locking in rates before they expect these cuts to occur, and before those higher yields are arbitraged out.

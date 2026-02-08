@@ -1,9 +1,18 @@
 *.rds
 *.RData
+*.csv
+*.xlsl
+*.md
+*.RDataTmp
+*.RDataTmp1
 .Rhistory
+.Rproj
+Notes
 .Rproj.user/
 .Ruserdata
 .DS_Store
 Other Files/fred_api_key.R
 *.zip
 *_dne_*
+Energy Analysis/files/stocktrak_*
+CPI Analysis/cpi_analysis_direct_level_extraction.Rmd

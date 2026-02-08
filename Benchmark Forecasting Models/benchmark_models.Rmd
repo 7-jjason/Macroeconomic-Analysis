@@ -12,8 +12,6 @@ source("../setup.R")
 # Initialization
 
 ```{r}
-# Prepare Environment
-rm(list = ls())
 
 # Load Packages
 library(tidyverse)
@@ -152,6 +150,7 @@ exch_m <- full_join(exch_m,
 ```
 
 However, the same ease of splicing found with the exchange rate is not replicated with monthly RGDP at basic prices. Although splicing the exchange rate was simple, as no transformation was needed, splicing real gdp at basic prices is more complex. Initially, I intended to use both current and archived data sets in constant prices, where I could set them to a shared base year; however, upon inflating and subsequently deflating, with the new base year's deflator, the values of the archived data, they did not seem to be cohesive. The point at which the data sets connect can be described as the archived data hitting a wall of new data, where creating a cohesive data set required almost twice the value of (old GDP deflator / new GPD deflator). As a result, I abandoned the methodology based on inflation/deflation and coerced the archived data set to the current data set by taking the mean ratio of new/old in their overlapping periods and multiplying the archived series. 
+
 ```{r}
 # Check RGDP at Basic Prices Splice (1/2)
 ggplot() +
@@ -579,7 +578,7 @@ cpi_errors
 saveRDS(cpi_errors, file = "benchmark_cpi_cv_errors.rds")
 ```
 
-```{r fig.width=8, fig.height=12}
+```{r benchmark-models, fig.width=8, fig.height=12}
 
 # Ensemble 
 # Join Forecasts

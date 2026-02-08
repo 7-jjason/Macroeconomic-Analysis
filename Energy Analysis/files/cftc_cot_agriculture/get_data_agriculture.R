@@ -1,4 +1,5 @@
 source("Functions/extract_split.R")
+source("Functions/max_multi_join.R")
 
 # Get Data
 updated_data_ag <- readRDS("Energy Analysis/data/cftc_ag_dynamically_updated.rds")
@@ -143,10 +144,12 @@ plot_data_soybean <- multi_join(
     date >= as.Date("2025-11-01")
   )
 
+# Sub here
+plot_data <- plot_data_grain
 
 ggplot() +
   geom_line(
-    data = plot_data_grain,
+    data = plot_data,
     aes(
       x = date,
       y = Values,
@@ -169,3 +172,4 @@ ggplot() +
   theme_minimal() +
   theme(axis.text.x = element_text(angle = 90)) + 
   facet_wrap(~Variables, scales = "free_y", ncol = 3) 
+

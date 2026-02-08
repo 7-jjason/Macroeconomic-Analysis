@@ -299,7 +299,7 @@ cpi_inc_sav <- full_join(
 
 # Plot Data
 
-```{r, fig.height=8, warning=FALSE, message=FALSE}
+```{r income_and_products, fig.height=8, warning=FALSE, message=FALSE}
 # Plot CPI by Income Quintile and Product Group
 p1 <- ggplot() +
   geom_path(
@@ -338,13 +338,18 @@ date_lim_1 <- floor_date(Sys.Date(), unit = "year")
 date_lim_2 <- max(cpi$date)
 
 p1 
+```
+
+```{r income_and_products_recent, fig.height=8, warning=FALSE, message=FALSE}
 p12 <- p1 + 
   scale_x_date(date_breaks = "2 months",
                date_labels = "%Y\n%b",
                limits = c(date_lim_1, date_lim_2),
                expand = c(0, 0)) 
 p12
+```
 
+```{r by_income, fig.height=8, warning=FALSE, message=FALSE}
 # Plot Total CPI by Income Quintile
 p2 <- ggplot() +
   geom_line(
@@ -376,6 +381,9 @@ p2 <- ggplot() +
   guides(colour = guide_legend(nrow = 1))
 
 p2
+```
+
+```{r by_income_recent, fig.height=8, warning=FALSE, message=FALSE}
 # missing some early data points
 p22 <- p2 + 
   scale_x_date(date_breaks = "2 months",
@@ -384,7 +392,9 @@ p22 <- p2 +
                expand = c(0, 0)) +
   scale_y_continuous(breaks = seq(-0.5, 1, 0.5), limits = c(-0.5,1))
 p22
+```
 
+```{r CPI_to_income, fig.height=8, warning=FALSE, message=FALSE}
 # Plot Cost of CPI / Income by Income Quintile
 p3 <- ggplot(data = cpi_income, aes(x = Date)) +
   geom_line(aes(y = `CPI Cost` * 100, 
@@ -416,6 +426,9 @@ p3 <- ggplot(data = cpi_income, aes(x = Date)) +
   guides(colour = guide_legend(nrow = 1))
 
 p3
+```
+
+```{r CPI_to_income_recent, fig.height=8, warning=FALSE, message=FALSE}
 p32 <- p3 + 
   scale_x_date(date_breaks = "2 months",
                date_labels = "%Y\n%b",
@@ -423,7 +436,9 @@ p32 <- p3 +
                expand = c(0, 0)) +
   scale_y_continuous(limits = c(-0.5, 2.5))
 p32
+```
 
+```{r CPI_percent_of_income, fig.height=8, warning=FALSE, message=FALSE}
 # Plot CPI Cost as a Percentage of Income, Income and Savings
 p4 <- ggplot() +
   geom_path(
@@ -461,6 +476,9 @@ p4 <- ggplot() +
   guides(colour = guide_legend(nrow = 1))
 
 p4
+```
+
+```{r CPI_percent_of_income_recent, fig.height=8, warning=FALSE, message=FALSE}
 p42 <- p4 + 
   scale_x_date(date_breaks = "2 months",
                date_labels = "%Y\n%b",
@@ -470,6 +488,7 @@ p42
 ```
 Please note the different y-axis scales in the above plots, and that each set of plots has two versions, one with the complete series, and one zoomed into recent data.
 
+(As of late 2025/early 2026)
 The first set of faceted plots, "Inflation by Income Quintile and Product Group", shows the the year-over-year growth of contribution of inflation of each product group to overall inflation, or the effective inflation rate, for each income quintile. That is, inflation rates for each product group are multiplied against the respective weights for each product and income quintile, where the weight is calculated as the proportion of consumption allocated to that specific product group. As each income quintile experiences the same inflation rate for each product group, it is the weight / proportion of consumption allocated to that specific product group that sets it above/below other quintiles at period `t`. As the rates increase or decrease for each quintile over time, this can be indicated by either the weight or a change in rate. If in unison with other groups, it is rate (and possibly weight), but if it is independent then it is a change in weight. For example, the lowest income quintile spends a larger proportion of their income on education relative to each other quintile. As the spread between the lowest income quintile and the other quintiles grows and tightens, this indicates the year-over-year percent change in education growing faster and slower than the year-over-year percent change in income. Other graphs can be interpreted in a similar manner. We also see that for household operations, furnishings and equipment, each income quintile lays almost perfectly atop each other, indicating that these costs scale with income. Zooming in on this set of plots, we find that recent contributory inflation across income quintiles has tightened in some product groups, while remaining close in others. This suggests that the onset of US tariffs in early 2025 urged more similar allocations in consumption across quintiles.
 
 The second set of faceted plots, "Total CPI by Income Quintile", indicates the aggregate of the above contributory inflation rates. Although relatively tight across quintiles, their behaviour since the beginning of 2025 has seen total effective inflation rise for the lowest income quintile and fall for the highest, with each other quintile following sequentially in order.

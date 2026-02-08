@@ -42,8 +42,13 @@ overnight <- tsibble_cansim("v39050", name = "overnight")
 
 # Clean Data
 
-```{r}
+For multiple‐price auctions, the difference between the highest accepted yield 
+and the average yield of the auction). Tail is generally below 1 basis point for
+most products covered in this report, reflecting the relatively high liquidity
+of Government of Canada debt obligations and indicating an overall high level of 
+effectiveness of these auctions.
 
+```{r}
 
 # Pull Bond Data
 bond <- bond_auctions[[4]] |>
@@ -76,12 +81,6 @@ tbill <- tbill_auctions[[4]] |>
           YIELD = mean(as.numeric(AUC_TBILL_AVG_YIELD), na.rm = T),
           PRICE = mean(as.numeric(AUC_TBILL_AVG_PRICE), na.rm = T),
           OUTSTANDING = mean(as.numeric(AUC_TBILL_OUTSTANDING_AFTER), na.rm = T),
-          # for multiple‐price auctions, the difference between the highest
-          # accepted yield and the average yield of the auction). Tail is 
-          # generally below 1 basis point for most products covered in this 
-          # report, reflecting the relatively high liquidity of Government of 
-          # Canada debt obligations and indicating an overall high level of 
-          # effectiveness of these auctions.
           TAILS = mean(as.numeric(AUC_TBILL_TAIL), na.rm = T)) |> 
   na.omit() |>
   arrange(AUC_TBILL_TERM_DAYS) |>
@@ -106,12 +105,6 @@ cmb <- cmb_auctions[[4]] |>
           YIELD = mean(as.numeric(AUC_TBILL_C_AVG_YIELD), na.rm = T),
           PRICE = mean(as.numeric(AUC_TBILL_C_AVG_PRICE), na.rm = T),
           OUTSTANDING = mean(as.numeric(AUC_TBILL_C_OUTSTANDING_AFTER), na.rm = T),
-          # for multiple‐price auctions, the difference between the highest
-          # accepted yield and the average yield of the auction). Tail is 
-          # generally below 1 basis point for most products covered in this 
-          # report, reflecting the relatively high liquidity of Government of 
-          # Canada debt obligations and indicating an overall high level of 
-          # effectiveness of these auctions.
           TAILS = mean(as.numeric(AUC_TBILL_C_TAIL), na.rm = T)) |> 
   na.omit() |>
   ungroup() |>
@@ -126,14 +119,14 @@ cmb <- cmb_auctions[[4]] |>
 
 # Plot Data
 
-```{r, fig.height = 8, fig.width = 11, warning=FALSE}
+```{r bond_auctions, fig.height = 8, fig.width = 11, warning=FALSE}
 
 filterDate <- floor_date(Sys.Date(), unit = "year") - years(6)
 
 # Plot Bond Data
 ggplot() +
   geom_path(
-    data = bond |> filter(AUC_BOND_AUCTION_DATE >= filterDate),
+    data = bond |> filter(as.Date(AUC_BOND_AUCTION_DATE) >= filterDate),
     aes(
       x = as.Date(AUC_BOND_AUCTION_DATE),
       y = VALUE,
@@ -159,12 +152,13 @@ ggplot() +
     axis.text.x = element_text(angle = 90,
                                vjust = 0.5)
   ) 
-  
-  
+```
+
+```{r TBILL_auctions, fig.height = 8, fig.width = 11, warning=FALSE}  
 # Plot TBill Data
 ggplot() +
   geom_path(
-    data = tbill |> filter(AUC_TBILL_AUCTION_DATE >= filterDate),
+    data = tbill |> filter(as.Date(AUC_TBILL_AUCTION_DATE) >= filterDate),
     aes(
       x = as.Date(AUC_TBILL_AUCTION_DATE),
       y = VALUE,
@@ -191,11 +185,13 @@ ggplot() +
                                vjust = 0.5)
   ) +
   guides(colour = guide_legend(nrow = 1))
+```
 
+```{r CMB_auctions, fig.height = 8, fig.width = 11, warning=FALSE}
 # Plot CMB Data
 ggplot() +
   geom_path(
-    data = cmb |> filter(AUC_TBILL_C_AUCTION_DATE >= filterDate),
+    data = cmb |> filter(as.Date(AUC_TBILL_C_AUCTION_DATE) >= filterDate),
     aes(
       x = as.Date(AUC_TBILL_C_AUCTION_DATE),
       y = VALUE,
@@ -225,7 +221,9 @@ ggplot() +
 
 # Plot Overnight Rate and Uncertainty Index for Reference
 scaling_fct <- 1000
+```
 
+```{r unertainty_and_policy, fig.height = 8, fig.width = 11, warning=FALSE}
 ggplot() +
   geom_path(
     data = uncert2 |> filter(as.Date(date) >= filterDate),
@@ -279,4 +277,4 @@ Note: volume and outstanding are in millions of CAD.
 
 -   Why are there segmented lines in volume and outstanding? And why aren't they positively related line the rest of volume and outstanding.
 
--   We can see how the overnight rate propagates through these auctions; however, the uncertainty index seems to only capture political uncertainty, and not the future uncertainty associated with elevated inflation. How valid is this uncertainty index?
+-   We can see how the overnight rate propagates through these auctions; however, the uncertainty index seems to only capture political uncertainty, and not the future uncertainty associated with elevated inflation. 

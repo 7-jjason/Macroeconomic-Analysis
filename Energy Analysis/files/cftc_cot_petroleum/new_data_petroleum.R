@@ -1,6 +1,9 @@
 # Commodity Futures Trading Commission (CFTC) 
 # Disaggregated Futures-and-Options - Combined - Long Format
 
+library(tidyverse)
+library(rvest)
+
 petroleum_page <- read_html("https://www.cftc.gov/dea/options/petroleum_lof.htm")
 
 # Get preformatted text

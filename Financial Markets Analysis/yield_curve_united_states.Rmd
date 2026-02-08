@@ -10,7 +10,6 @@ source("../setup.R")
 # Initialization
 
 ```{r}
-rm(list = ls())
 
 # Load Packages      
 library(fredr)    
@@ -109,13 +108,13 @@ us_yield_table <- multi_join(onemonth,
                values_to = "yield") |>
   mutate(variable = factor(variable, levels = level_order)) |>
   arrange(date, variable) |>
-  mutate(us_maturity = rep(round(us_maturity, 4), nrow(na.omit(oneyear))))
+  mutate(us_maturity = rep(round(us_maturity, 4), length(unique(date))))
 
 ```
 
 # Plot Yield Curve
 
-```{r, fig.width=8}
+```{r us_yield_curve, fig.width=8}
 ggplot(
   us_yield_table,
   aes(
@@ -124,10 +123,12 @@ ggplot(
     colour = as.factor(date),
     group = date
   )) +
-  geom_line(linewidth = 1) +
-  geom_point(size = 1) +
+  geom_line(linewidth = 1, 
+            alpha = 0.5) +
+  geom_point(size = 1,
+             alpha = 0.5) +
   labs (
-    title = "Government of Canada Securities Yield Curves in the Last 30 Days",
+    title = "United States Securities Yield Curve over the Last 30 Days",
     x = "Maturity",
     y = "Yield (%)",
     colour = "Date"

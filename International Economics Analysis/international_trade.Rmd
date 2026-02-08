@@ -9,7 +9,6 @@ source("../setup.R")
 
 # Initialization
 ```{r}
-rm(list = ls())
 
 # Load Libraries
 library(tidyverse)
@@ -30,7 +29,6 @@ source("../functions/calculate_mode.R")
 ```{r}
 # Data Collection
 start_date <- floor_date(Sys.Date(), unit = "year") - years(6) + months(6)
-  as.Date("2020-07-01")
 
 # Collect
 trade <- get_cansim("12-10-0011-01") |>
@@ -50,7 +48,8 @@ trade <- get_cansim("12-10-0011-01") |>
   mutate(
     `YoY Trade Growth` = `Trade in CAD` - lag(`Trade in CAD`, n = 12)
          ) |>
-  filter(Date > as.Date("2023-12-01")) |>
+  filter(!is.na(`YoY Trade Growth`),
+         Date > as.Date("2023-12-01")) |>
   ungroup() 
 
 # df_trade_ag 
@@ -106,13 +105,6 @@ trade_total <- trade_us_world |>
   summarize(`Trade in CAD` = sum(`Trade in CAD`)) |>
   mutate(Group = "Total Trade Balance")
 
-# US v. non-US
-trade_pullforward <- trade |>
-  mutate(Region = case_when(
-    `Principal trading partners` == "United Stated" ~ "United States",
-    TRUE ~ "Non-US Nations"
-  ))
-  
 # Main Trading Partners
 trade_main <- trade_principal |>
   filter(
@@ -128,7 +120,7 @@ trade_main <- trade_principal |>
 ```
 
 # Trade with Geographic Region Heatmap
-```{r, fig.height=6}
+```{r trade_heatmap, fig.height=6}
 ggplot(df_heatmap) +
   geom_tile(
     aes(
@@ -204,7 +196,7 @@ ggplot(df_heatmap) +
     )
 ```
 # US v. Non-US Trade Balance Bar Chart
-```{r, fig.height=6}
+```{r us_nonus_trade_balance, fig.height=6}
 # plotted_2 <- 
 ggplot() +
   geom_bar(
@@ -284,7 +276,7 @@ ggplot() +
 ```
 
 # Principal Trading Partners Trade Balance Line Plot
-```{r, fig.height=6}
+```{r trade_balance, fig.height=6}
 # trade_balance <- 
 ggplot() +
   geom_line(

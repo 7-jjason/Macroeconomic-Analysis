@@ -1,34 +1,32 @@
-rm(list = ls())
 
 library(tidyverse)
 library(jsonlite)
 library(tsibble)
 library(stringr)
 
-# each wednesday at 10:30am, the Energy Information Administration (EIA) 
-# releases their weekly energy reports.
-
-# need to collect historical data
-
 # load data
 petroleum_balance_sheet <- read.csv("https://ir.eia.gov/wpsr/table1.csv",
-                                    sep = ",")
+                                    header=FALSE, 
+                                    stringsAsFactors=FALSE, 
+                                    fileEncoding="latin1")
 
 # pull total petroleum stocks in millions per week data
 petroleum_stocks_millions_week <- petroleum_balance_sheet[1:19,] |>
-  column_to_rownames(var = "STUB_1") |>
+  row_to_names(row_number = 1) |>
+  clean_names() |>
   rename_with(~ c(
-    paste0("Current Week: ", sub("^X", "", .x[1])),
-    paste0("Week Ago: ", sub("^X", "", .x[2])),
+    "Type",
+    paste0("Current Week: ", sub("^x", "", .x[2])),
+    paste0("Week Ago: ", sub("^x", "", .x[3])),
     "Week Ago: Difference",
     "Week Ago: Percent Change",
-    paste0("Year Ago: ", sub("^X", "", .x[5])),
+    paste0("Year Ago: ", sub("^x", "", .x[6])),
     "Year Ago: Difference",
     "Year Ago: Percent Change"
   )) |>
   mutate(
-    across(everything(), ~str_replace_all(., ",", "")),
-    across(everything(), ~as.numeric(.))
+    across(-Type, ~str_replace_all(., ",", "")),
+    across(-Type, ~as.numeric(.))
   )
 
 # clean petroleum supply in thousands per day data
@@ -104,8 +102,9 @@ petroleum_stocks_millions_week_update <- petroleum_stocks_millions_week %>%
 
 # save data
 # get old data
-old_supply <- readRDS("data/petroleum_supply_thousands_day.RDS")
-old_stock <- readRDS("data/petroleum_stocks_millions_week.RDS")
+base_path <- "/Users/josephjason/Documents/Forecasting/R/projects"
+old_supply <- readRDS(file.path(base_path, "Macroeconomic Analyis/Energy Analysis/data/petroleum_supply_thousands_day.RDS"))
+old_stock <- readRDS(file.path(base_path, "Macroeconomic Analyis/Energy Analysis/data/petroleum_stocks_millions_week.RDS"))
 # join new data to old
 updated_eia_supply <- bind_rows(old_supply,
                                 petroleum_supply_thousands_day_update)
@@ -113,6 +112,6 @@ updated_eia_stock <- bind_rows(old_stock,
                                petroleum_stocks_millions_week_update)
 # save over old files
 saveRDS(updated_eia_supply, 
-        "data/petroleum_supply_thousands_day.RDS")
+        file.path(base_path, "Macroeconomic Analyis/Energy Analysis/data/petroleum_supply_thousands_day.RDS"))
 saveRDS(updated_eia_stock,
-        "data/petroleum_stocks_millions_week.RDS")
+        file.path(base_path, "Macroeconomic Analyis/Energy Analysis/data/petroleum_stocks_millions_week.RDS"))

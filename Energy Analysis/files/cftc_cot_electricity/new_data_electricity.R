@@ -1,6 +1,9 @@
 # Commodity Futures Trading Commission (CFTC) 
 # Disaggregated Futures-and-Options - Combined - Long Format
 
+library(tidyverse)
+library(rvest)
+
 # Natural Gas and Products 
 electricity_page <- read_html("https://www.cftc.gov/dea/options/electricity_lof.htm")
 

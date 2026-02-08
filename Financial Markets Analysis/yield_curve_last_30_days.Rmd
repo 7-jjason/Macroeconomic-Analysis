@@ -10,7 +10,6 @@ source("../setup.R")
 # Initialization
 
 ```{r}
-rm(list = ls())
 #dev.off(dev.list()["RStudioGD"])
 
 # Load Packages
@@ -92,7 +91,7 @@ yield_table <- jsonlite::fromJSON("https://www.bankofcanada.ca/valet/observation
 
 # Plot Yield Curve
 
-```{r, fig.width=11}
+```{r cdn_yield_curve_30, fig.width=11}
 ggplot(
   yield_table,
   aes(
@@ -102,13 +101,13 @@ ggplot(
     group = date
   ),
   alpha = 0.5) +
-  geom_line(linewidth = 1) +
-  geom_point(size = 1) +
+  geom_line(linewidth = 1, alpha = 0.5) +
+  geom_point(size = 1, alpha = 0.5) +
   labs (
     title = "Government of Canada Securities Yield Curves in the Last 30 Days",
     x = "Maturity",
     y = "Yield (%)",
-    colour = "Date"
+    colour = ""
   ) +
   scale_x_continuous(
     breaks = maturity,

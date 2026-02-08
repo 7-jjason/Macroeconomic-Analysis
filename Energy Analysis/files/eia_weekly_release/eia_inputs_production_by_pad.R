@@ -1,4 +1,3 @@
-rm(list = ls())
 
 library(tidyverse)
 library(janitor)
@@ -11,7 +10,7 @@ inputs_production_pad <- read.csv("https://ir.eia.gov/wpsr/table2.csv",
 
 # clean data - warning is okay
 inputs_production_pad_clean <- inputs_production_pad %>%
-  janitor::row_to_names(row_number = 1) %>%
+  row_to_names(row_number = 1) %>%
   setNames(c(
     "group",
     "variable",
@@ -58,12 +57,14 @@ inputs_production_pad_update <- inputs_production_pad_clean %>%
   mutate(units = "thousands of barrels per day",
          group_2 = helper) 
 
+path_base <- "/Users/josephjason/Documents/Forecasting/R/projects/Macroeconomic Analysis"
+
 # call old data
-old <- readRDS("Energy Analysis/data/inputs_production_pad.RDS")
+old <- readRDS(file.path(path_base, "Energy Analysis/data/inputs_production_pad.RDS"))
 # update data
 updated <- bind_rows(old, inputs_production_pad_update)
 # save over old data
-saveRDS(updated, "data/inputs_production_pad.RDS")
+saveRDS(updated, file.path(path_base, "Energy Analysis/data/inputs_production_pad.RDS"))
 
 
 

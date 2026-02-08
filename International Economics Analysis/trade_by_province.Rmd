@@ -9,7 +9,6 @@ source("../setup.R")
 
 # Initialize
 ```{r}
-rm(list = ls())
 
 #Load Packages
 library(tidyverse)
@@ -21,9 +20,9 @@ library(viridisLite)
 
 # Collect and Clean Data
 ```{r}
-trade <- get_cansim("12-10-0175-01") 
+filtDate <- floor_date(Sys.Date(), unit = "year") - years(1)
 
-filtDate <- floor_date(Sys.Date(), unit = "year") - year(1)
+trade <- get_cansim("12-10-0175-01") 
 
 trade_cl <- trade |>
   filter(
@@ -88,22 +87,23 @@ mapping <- canada_map |>
 ```
 
 # Plot
-```{r, fig.width = 11}
+```{r trade_by_province, fig.width = 11}
 # trade_by_province <- 
 ggplot(mapping) +
-  geom_sf(aes(
-    fill = `Trade Balance`
-  )) +
+  geom_sf(aes(fill = `Trade Balance`)) +
   scale_fill_viridis_c(
     option = "D",
     name = "",
-    limits = c(-3.6e+11, 2.5e+11),
-    breaks = c(-3e+11, -2e+11, -1e+11, 0e+00, 1e+11, 2e+11),
-    labels = c("-300B", "-200B", "-100B", " 0", " 100B", " 200B")
-  ) +
-  facet_wrap(
-    ~ NAPCS
-    ) +
+    limits = c(min(mapping$`Trade Balance`), max(mapping$`Trade Balance`)),
+    breaks = seq(min(mapping$`Trade Balance`), 
+                 max(mapping$`Trade Balance`), 
+                 (abs(min(mapping$`Trade Balance`)) + abs(max(mapping$`Trade Balance`)))/6),
+    labels = round(seq(min(mapping$`Trade Balance`), 
+                   max(mapping$`Trade Balance`),
+                   # /6 for breaks /1000000000 to turn to billions
+                   (abs(min(mapping$`Trade Balance`)) + abs(max(mapping$`Trade Balance`)))/6) / 1000000000
+    , 2)) +
+  facet_wrap(~ NAPCS) +
   labs(
     title = "Canadian Trade Balance in Billions of CAD\nby Province/Territory, Jan. 2025 - Present",
     caption = "Statistics Canada. Table 12-10-0175-01.\nInternational merchandise trade by province,\ncommodity, and principal trading partners (x 1,000)."
@@ -118,7 +118,6 @@ ggplot(mapping) +
     ),
     strip.text = element_text(
       size = 11,
-     # face = "bold",
       lineheight = 1
     ),
     plot.caption = element_text(
@@ -143,13 +142,4 @@ ggplot(mapping) +
 # 
 # ggsave("trade_by_province.pdf", plot = trade_by_province, width = 14, height = 5.5, units = "in")
 ```
-
-
-
-
-
-
-
-
-
 

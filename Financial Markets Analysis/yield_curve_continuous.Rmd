@@ -84,7 +84,7 @@ yield_table_c <- yield_table_c |>
 
 # Plot Yield Curve
 
-```{r, fig.height=12, fig.width = 11, warning=FALSE}
+```{r yield_curve_continuous, fig.height=12, fig.width = 11, warning=FALSE}
 ggplot() +
   geom_line(
     data = yield_table_c |> filter(year %in% c(2000:2025)),
