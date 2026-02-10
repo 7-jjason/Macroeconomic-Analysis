@@ -1,9 +1,8 @@
-# Macroeconomic Analysis
+# Macroeconomic Analysis #
 
-Collects, Analyzes, Transforms, and Forecasts Canadian Macroeconomic Data. 
+Collects, Analyzes, Transforms, and Forecasts Canadian and, to a Lesser Extent, the United States' Macroeconomic Data. 
 
 ANALYSES
-
 CPI Analysis
 - cpi_granular_analysis.Rmd
   - Heatmap.
@@ -13,17 +12,14 @@ CPI Analysis
   - Shows the dollar value of the effect of inflation on each quintile, and in relation to their respective incomes.
 
 Energy Analysis
-- cftc_cot_nat_gas
-  - Collects and visualizes the Commodity Futures Trading Commission's natural gas and products Commitment of Traders report.
-- cftc_cot_petroleum
-  - Collects and visualizes the Commodity Futures Trading Commission's petroleum and products Commitment of Traders report.
-- eia_weekly_release
+- cftc_cot_... (petroleum, natural gas, agriculture, metals and other).
+  - Collects and visualizes the Commodity Futures Trading Commission's ... Commitment of Traders report.
+- eia_weekly_release.
   - Collects and visualizes the Energy Information Association's weekly Petroleum Status Report.
     - U.S. Petroleum Balance Sheet.
     - Stock of Crude Oil by PAD District.
   - Incomplete - collects and visualizes the Energy Information Association's weekly Natural Gas Storage Report.
   - Incomplete - collects and visualizes the Energy Information Association's daily spot rates.
-- mapping
 
 Financial Markets Analysis
 - bond_auctions.Rmd
@@ -53,7 +49,6 @@ Labour Analysis
 
 
 FORECASTING 
-
 Benchmark Forecasting Models 
 - Uses cross-validation on a variety of benchmark models (Naive, AR, Intuitive VAR's) to get benchmark forecast errors.
 
@@ -66,8 +61,9 @@ Replicated Forecasting Models
 - Incomplete.
 
 
-OTHER FILES
 
+
+OTHER FILES
 gdp_splice.R
 - A file to properly splice old and new Canadian GDP data sets.
 
