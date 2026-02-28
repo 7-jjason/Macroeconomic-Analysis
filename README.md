@@ -1,9 +1,8 @@
-# Macroeconomic Analysis
+# Macroeconomic Analysis #
 
-Collects, Analyzes, Transforms, and Forecasts Canadian Macroeconomic Data. 
+Collects, Analyzes, Transforms, and Forecasts Canadian and, to a Lesser Extent, the United States' Macroeconomic Data. 
 
 ANALYSES
-
 CPI Analysis
 - cpi_granular_analysis.Rmd
   - Heatmap.
@@ -38,9 +37,7 @@ Labour Analysis
 - beveridge_plus.R
 - beveridge_short_yoy.R
 
-
 FORECASTING 
-
 Benchmark Forecasting Models 
 - Uses cross-validation on a variety of benchmark models (Naive, AR, Intuitive VAR's) to get benchmark forecast errors.
 
@@ -54,7 +51,6 @@ Replicated Forecasting Models
 
 
 OTHER FILES
-
 gdp_splice.R
 - A file to properly splice old and new Canadian GDP data sets.
 
