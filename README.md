@@ -12,19 +12,6 @@ CPI Analysis
   - Maps inflation to income quintiles and their respective spending habits. 
   - Shows the dollar value of the effect of inflation on each quintile, and in relation to their respective incomes.
 
-Energy Analysis
-- cftc_cot_nat_gas
-  - Collects and visualizes the Commodity Futures Trading Commission's natural gas and products Commitment of Traders report.
-- cftc_cot_petroleum
-  - Collects and visualizes the Commodity Futures Trading Commission's petroleum and products Commitment of Traders report.
-- eia_weekly_release
-  - Collects and visualizes the Energy Information Association's weekly Petroleum Status Report.
-    - U.S. Petroleum Balance Sheet.
-    - Stock of Crude Oil by PAD District.
-  - Incomplete - collects and visualizes the Energy Information Association's weekly Natural Gas Storage Report.
-  - Incomplete - collects and visualizes the Energy Information Association's daily spot rates.
-- mapping
-
 Financial Markets Analysis
 - bond_auctions.Rmd
   - Collects, transforms, and visualizes bond auction data to provide a time series outlook on a variety of government securities.

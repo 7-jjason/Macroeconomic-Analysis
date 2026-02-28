@@ -34,8 +34,8 @@ set.seed(seed = 142893)
 
 # Load Packages
 library(fpp3)         
-library(cansim)       # Get data from StatsCan
-library(fredr)        # Get data from FRED
+library(cansim)      
+library(fredr)       
 library(lmtest)
 library(ggforce)
 library(stringr)
@@ -162,7 +162,7 @@ one_year <- change_freq(one_year_w, date, `1yr T-bill`, 12, "mode")
 ten_year <- change_freq(ten_year_w, date, `10yr CDN Bond`, 12, "mode") 
 ```
 
-Although temporal disaggregation is typically not a suitable method because it changes the pattern inherent to the data, the forecast for US GDP ...
+Although temporal disaggregation is typically not a suitable method because it changes the pattern inherent to the data, the forecast for US GDP is just a linear trend.
 ```{r}
 ### Annually to Monthly ###
 us_gdp_fc_td <- td(us_gdp_fc_a$`US GDP` ~ 1,
@@ -285,16 +285,16 @@ From the above plot, it is easy to see that none of the variables are stationary
 ```{r, fig.height=8}
 master <- mutate(master_raw,
                  date = yearmonth(date),
-                 GDP = 100*difference(log(GDP), 12),                           # Percent Change YoY
-                 `Unemployment Rate` = difference(`Unemployment Rate`, 12),    # Percent Change YoY
-                 CPI = 100*difference(log(CPI), 12),                           # Percent Change YoY 
+                 GDP = 100*difference(log(GDP), 12),                          
+                 `Unemployment Rate` = difference(`Unemployment Rate`, 12),   
+                 CPI = 100*difference(log(CPI), 12),                           
                  `3m T-bill` = difference(`3m T-bill`, 12), 
                  `10yr CDN Bond` = difference(`10yr CDN Bond`, 12),
                  Spread = difference(Spread, 12),
                  OMMF = difference(OMMF, 12), 
                  Target = difference(Target, 12), 
                  `WTI Index` = 100*difference(log(`WTI Index`), 12),
-                 # `US GDP` = 100*difference(log(`US GDP`), 12),
+                 `US GDP` = 100*difference(log(`US GDP`), 12),
                  `CAD/USD Exchange Rate`= difference(`CAD/USD Exchange Rate`, 12)
 ) # |>
   # full_join(tech_index) # `Market Cap. / Total Revenue` 
