@@ -1,7 +1,10 @@
 # Takes a cleaned, stationary, and stardardized tsibble with dates.
+# This is a favar that updates its pca every period, but the indirect forecasts
+# don't get more granular than that - that is, the pca doesn't iterate as it should
+# I need to change this to iteratively forecast h steps ahead in real time.
 # Start after standardizing in pca_4_v3.R
 
-stockWatson <- function(variableBlockList, variables, h, startForecastDate, p) {
+favar_indirect <- function(variableBlockList, variables, h, n, startForecastDate, p) {
   require(dplyr)
   require(tsibble)
   require(fable)
@@ -9,7 +12,7 @@ stockWatson <- function(variableBlockList, variables, h, startForecastDate, p) {
   # Store forecasts
   forecast_results <- list()
   
-  for (i in 1:h) {
+  for (i in 1:n) {
     # Counter
     if (i %% 12 == 0) message("Iteration: ", i)
     
@@ -57,41 +60,33 @@ stockWatson <- function(variableBlockList, variables, h, startForecastDate, p) {
     modelInput <- variablesFiltered |>
       inner_join(factorLoadingsWide, by = "date") |>
       as_tsibble(index = date)
+    
+    # Create empty forecast tsibble
+    fcData <- modelInput |>
+      append_row(n = h) |>
+      slice_tail(n = h)
       
     # Pull variable names
     inputNames <- names(modelInput)[-1]
     
     # Fit model
-    modelFit <- model(modelInput, VAR(vars(!!!syms(inputNames)) ~ AR(p)))
+    modelFit <- model(modelInput, VAR(vars(!!!syms(inputNames)) ~ AR(!!p)))
     
-    # Forecast 1 period ahead
-    # h can only be used w/o exogenous variables. w/ requires new_data argument
-    fc <- forecast(modelFit, h = 1)
+    # Fit forecast
+    forecastFit <- forecast_iteration(modelFit, modelInput, fcData, h)
     
-    # Extract forecasted values and date
-    # fc_row <- fc |>
-    #   as_tibble() |>
-    #   select(date, .mean)
-    
-    fc_tbl <- fc |> as_tibble()
-
-    fc_row <- data.frame(
-      date = fc_tbl$date,
-      GDP = fc_tbl$.mean[,1],
-      CPI = fc_tbl$.mean[,2],
-      CDN_Activity = fc_tbl$.mean[,3],
-      CDN_Financial = fc_tbl$.mean[,4],
-      US_Factor = fc_tbl$.mean[,5]
-    )
+    # Pull forecast data
+    forecasted <- forecastFit$.mean |>
+      # cbind(forecastFit$date) |>
+      # rename(date = `forecastFit$date`) |>
+      mutate(date = forecastFit$date) |>
+      relocate(date, .before = 1) |>
+      as_tsibble()
     
     # Store forecasted values
-    forecast_results[[i]] <- fc_row
+    forecast_results[[i]] <- forecasted
   }
-  # Rename columns
-  forecast_results <- bind_rows(forecast_results) |>
-    # unnest(-date) |>
-    as_tsibble(index = date)
-  
+  forecast_results <- lapply(forecast_results, as_tsibble)
   return(forecast_results)
 }
 
@@ -101,12 +96,14 @@ vars1 <- inner_join(gdp, cpi, by = "date") |>
                lags = 12)
 
 # Set start date
-startDate <- yearmonth("2003-01-01")
+startDate <- yearmonth("2006-01-01")
 
-sw <- stockWatson(variableBlockList = stdBlocksMat, 
-                  variables = vars1,
-                  h = 272,
-                  startForecastDate = startDate,
-                  p = 1)
+fav_ind <- favar_indirect(variableBlockList = stdBlocksMat, 
+                          variables = vars1,
+                          n = 272,
+                          h = 36,
+                          startForecastDate = startDate,
+                          p = 3)
 
-write.csv(sw, "savedData/sw0.csv", row.names = FALSE)
+write.csv(fav_ind, "savedData/fav_ind.csv", row.names = FALSE)
+

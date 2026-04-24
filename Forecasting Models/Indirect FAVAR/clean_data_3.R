@@ -122,6 +122,23 @@ financialBlock <- mutate(financialBlock, matPrem = tenyear - tbill)
 
 # Can Use Real Return Bonds Instead of Tips
 
+
+# #############################################################################
+# # Seasonal Difference / Stationarity # 
+# #############################################################################
+
+economicActivityBlock <- stationarity(
+  economicActivityBlock,
+  date_col = "date",
+  lags = 12
+)
+
+usBlock <- stationarity(
+  usBlock,
+  date_col = "date",
+  lags = 12
+)
+
 # #############################################################################
 # # Nest Tsibbles in a List # 
 # #############################################################################
@@ -129,12 +146,6 @@ financialBlock <- mutate(financialBlock, matPrem = tenyear - tbill)
 blocks <- list(econ = economicActivityBlock, 
                fin = financialBlock, 
                us = usBlock)
-
-# #############################################################################
-# # Induce Stationarity # 
-# #############################################################################
-
-blocks <- lapply(blocks, stationarity, date_col = "date", lags = 12)
 
 # #############################################################################
 # # Pre-Processing # 
@@ -148,31 +159,34 @@ blocks <- lapply(blocks, stationarity, date_col = "date", lags = 12)
 # All Start Dates
 start_dates <- blocks |>
   lapply(function(x) {
+    x <- as.data.frame(x)
+    d <- x[["date"]]
     x |>
-      summarise(across(-date, ~ date[which(!is.na(.))[1]])) |>
+      summarise(across(-date, ~ d[which(!is.na(.))[1]])) |>
       pivot_longer(everything(), names_to = "variable", values_to = "start_date") 
   })
 
 # Pull Most Recent Start Date
 startDate <- start_dates |>
   bind_rows() |>
-  pull(start_date) |> 
+  pull(start_date) |>
   max() |>
   yearmonth()
 
 # Count End Rows Containing NA
 naCount <- blocks |>
   lapply(function(x) {
-         # count number of NA cells at the end of each columns and find max
-         y <- x |>
-           summarize(across(-date, ~ {
-             last_cell <- last(which(!is.na(.)))
-             length(.) - last_cell
-           })
-           ) |>
-           t() |>
-           max() 
-        }
+    x <- as.data.frame(x)
+    # count number of NA cells at the end of each columns and find max
+    y <- x |>
+      summarize(across(-date, ~ {
+        last_cell <- last(which(!is.na(.)))
+        length(.) - last_cell
+      })
+      ) |>
+      t() |>
+      max() 
+  }
   ) |>
   as.numeric() |>
   max()
@@ -181,12 +195,16 @@ naCount <- blocks |>
 incompleteEnd <- blocks |>
   lapply(function(data) {
     incomplete <- data |>
-      tail(naCount)
+      as.data.frame() |>
+      tail(naCount) 
     return(incomplete)
   }) |>
   bind_rows() |>
   group_by(date) |>
-  summarize(across(everything(), ~ first(na.omit(.))))
+  summarise(across(everything(), ~ {
+    x <- na.omit(.)
+    if (length(x) == 0) NA else x[[1]]
+  }))
 
 # Select Last Full Row
 end_date <- first(incompleteEnd) |>

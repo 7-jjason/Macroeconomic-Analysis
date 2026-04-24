@@ -14,6 +14,11 @@ actual <- master.act |>
          id = row_number() + nrow(historical)) |>
   as_tsibble(key = c("date", "group"), index = id)
 
+# append last historical row to beginning of actual tsibble
+hist_act_match <- slice_tail(historical, n = 1) |>
+  mutate(group = "actual")
+actual <- bind_rows(hist_act_match, actual)
+
 # get forecasted values 
 fc.var <- forecast(mod.var, master.fc) 
 
@@ -26,6 +31,12 @@ forecasted <- bind_cols(date = fc.var.date, fc.var.mean) |>
          id = row_number() + nrow(historical) + nrow(actual)) |>
   as_tsibble(key = c("date", "group"), index = id)
 
+# append last historical row to beginning of forecasted tsibble
+hist_fc_match <- historical[,names(historical) %in% names(forecasted)] |>
+  slice_tail(n = 1) |>
+  mutate(group = "forecast")
+forecasted <- bind_rows(hist_fc_match, forecasted)
+
 # join all values
 total <- multi_join(historical, actual, forecasted) |>
   arrange(id) |>
@@ -36,4 +47,4 @@ total <- multi_join(historical, actual, forecasted) |>
     values_to = "value"
   )
 
-# #############################################################################
+###############################################################################

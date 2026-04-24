@@ -2,17 +2,21 @@
 *.RData
 *.csv
 *.xlsl
-*.md
+*.pdf
 *.RDataTmp
 *.RDataTmp1
 .Rhistory
 .Rproj
 Notes
+notes
 .Rproj.user/
 .Ruserdata
 .DS_Store
-Other Files/fred_api_key.R
+fred_api_key.R
 *.zip
 *_dne_*
 Energy Analysis/files/stocktrak_*
+Direct FAVAR/
+FAVAR Setup and Old Files/
+rm/
 CPI Analysis/cpi_analysis_direct_level_extraction.Rmd

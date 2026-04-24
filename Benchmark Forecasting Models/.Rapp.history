@@ -1,0 +1,2 @@
+load("/Users/josephjason/Documents/Forecasting/R/projects/Macroeconomic Analysis/Benchmark Forecasting Models/benchmark_cpi_cv_errors.rds")
+load("/Users/josephjason/Documents/Forecasting/R/projects/Macroeconomic Analysis/Benchmark Forecasting Models/benchmark_gdp_cv_errors.rds")

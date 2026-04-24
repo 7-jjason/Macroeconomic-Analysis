@@ -1,18 +1,19 @@
 # #############################################################################
-# # Standardize (Subtract Means and Divide by SD) # 
+# # Standardize # 
 # #############################################################################
 
 stdBlocksMat <- lapply(blocksMat, function(mat) {
   dates <- select(mat, date)
   
   mat <- mat |>
+    as.data.frame() |>
     select(-date) |>
     as.matrix() |>
     apply(2, function(col) {
-      (col - mean(col)) / sd(col)
+      (col - mean(col, na.rm = TRUE)) / sd(col, na.rm = TRUE)
     })
   
-  mat <- cbind(date = dates, mat)
+  mat <- bind_cols(date = dates, mat)
   })
 
 # #############################################################################
@@ -34,7 +35,7 @@ stdBlocksMatTest <- stdBlocksMatList[[2]]
 # # Compute Covariance Matrix # 
 # #############################################################################
 
-stdBlocksMatTrainCov <- lapply(stdBlocksMatTrain, cov)
+stdBlocksMatTrainCov <- lapply(stdBlocksMatTrain, function(x) cov(x[, sapply(x, is.numeric)])) 
 
 # #############################################################################
 # # Compute Eigenvalues and Eigenvectors of Covariance Matrix # 
@@ -68,7 +69,7 @@ eigenvalues <- lapply(eigenvalues, function(x) {
 # doesn't change with or without filter, so filtered components aren't
 # too important 
 
-n <- 3
+n <- 1
 
 eigenvectors <- lapply(eigenvectors, function(x) {x[, 1:n]})
 
@@ -82,6 +83,11 @@ eigenvectors_t <- lapply(eigenvectors, t)
 
 # transposed (original demeaned data set transposed)
 stdBlocksMatTrain_t <- lapply(stdBlocksMatTrain, t)
+
+stdBlocksMatTrain_t <- lapply(stdBlocksMatTrain_t, function(x) {
+  mat <- x[rownames(x) != "date", ]  # remove date row
+  matrix(as.numeric(mat), nrow = nrow(mat), dimnames = list(rownames(mat), colnames(mat)))
+})
 
 pca <- mapply('%*%', eigenvectors_t, stdBlocksMatTrain_t, SIMPLIFY = FALSE)
 factorLoadingsList <- lapply(pca, function(mat) {
@@ -100,7 +106,7 @@ factorLoadingsList <- lapply(names(factorLoadingsList), function(name) {
 })
 
 factorLoadingsWide <- do.call(cbind, factorLoadingsList) |>
-  as.data.frame() |>
+  as.data.frame() |> 
   cbind(data.frame(
     date = seq.Date(from = startDate,
                     to = yearmonth(portioned_date[[1]]),

@@ -1,5 +1,5 @@
 # #############################################################################
-# # Collect Data #
+# # Collect Endogeous Variable Data #
 # #############################################################################
 
 c <- tsibble_cansim("v62305754") |>             # Final Consumption Expenditure
@@ -35,4 +35,12 @@ overnight_d <- tsibble_cansim("v39050") |>      # Overnight Money Market Financi
 policy_target_d <- tsibble_cansim("v39079") |>  # Policy Target Interest Rate
   rename(Target = series)                       # Daily
 
-###############################################################################
+# #############################################################################
+# # Collect Exogenous Variable Data #
+# #############################################################################
+
+
+
+
+
+

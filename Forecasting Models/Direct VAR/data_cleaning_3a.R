@@ -53,7 +53,7 @@ master_raw <- multi_join(
 )
 
 # #############################################################################
-# # Induce Stationarity # 
+# # Seasonal Difference # 
 # #############################################################################
 
 master <- mutate(master_raw,
@@ -67,7 +67,7 @@ master <- mutate(master_raw,
                  CPI = 100*difference(log(CPI), 4),
                  Target = Target, 
                  OMMF = OMMF,
-                 `Unemployment Rate` = difference(`Unemployment Rate`, 4)
+                 `Unemployment Rate` = `Unemployment Rate`
 ) 
 
 # #############################################################################

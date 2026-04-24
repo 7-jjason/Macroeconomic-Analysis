@@ -1,8 +1,9 @@
-h <- 24
-date.est.start <- startDate
-date.est.end <- end_date
-date.fc.start <- as.character(as.Date(date.est.end) + months(1))
-date.fc.end <- as.character(as.Date(date.fc.start) + months(h - 1))
+h <- 8
+date.est.start <- as.character(as.Date(yearquarter(first(master$date))))
+# decide est end date by portion of data set 
+date.est.end <- portion_date(master, date, 0.95)
+date.fc.start <- as.character(as.Date(date.est.end) + months(3))
+date.fc.end <- as.character(as.Date(date.fc.start) + months(h * 3))
 
 # define window for training data
 master.est <- filter_index(master, date.est.start ~ date.est.end)
@@ -20,12 +21,20 @@ tail(master.fc)
 # # Fit Model # 
 # #############################################################################
 
-mod.var <- model(na.omit(master.est), VAR(vars(
-                                               
-                                               ),
-                                               ic = "bic"
-                                               )
-                 )
+myvars <- c("GDP",
+           # "Consumption",
+           # "Investment",
+           # "Government",
+           # "Net Exports",
+           # "Exports",
+           # "Imports",
+           "CPI",
+           # "Target",
+           "OMMF",
+           "Unemployment Rate")
+ar <- 5
+
+mod.var <- model(na.omit(master.est), VAR(vars(!!!syms(myvars)) ~ AR(ar)))
 
 # #############################################################################
 # # Model Analysis # 
@@ -33,12 +42,12 @@ mod.var <- model(na.omit(master.est), VAR(vars(
 
 report(mod.var)
 glance(mod.var)
-autoplot(ACF(augment(mod.var)))
+autoplot(PACF(augment(mod.var)))
 
 # estimation results
 est.results <- mod.var[[1]][[1]]
 
-# selected lag length
+# selected lag length (if using aic or bic instead of a specified AR)
 p <- as.numeric(est.results$fit$spec["p"])
 p 
 
