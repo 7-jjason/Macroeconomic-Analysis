@@ -1,115 +1,164 @@
-# Macroeconomic Analysis #
+# Macroeconomic Analysis
 
-This repository is devoted to the macroeconomic analyses of the Canadian and, to a lesser extent, of the United States' economies in R. 
-Analyses are partitioned topically into benchmark forecasting models, forecasting models, analysis of CPI,
-analysis of financial markets, analysis of household stress, analysis of international economics and trade, analysis of labour markets, 
-functions, and other files. A full file hierarchy is given below, with occasional annotation.
+A collection of macroeconomic analyses of the **Canadian economy** (and, to a lesser extent, the **United States economy**) written in R. The repository covers benchmark and structural forecasting models, inflation, financial markets, household financial stress, international trade, and labour markets.
 
-Generally:
-- Markdown (.md) files contain annotated scripts.
-- RMarkdown (.Rmd) files contain the unrendered code. 
-- unnamed-chunk-##-#.png files are the individual plots 
-  printed in the .md file.
+---
+  
+  Repository Structure
+  
+  ```
+.
+├── Benchmark Forecasting Models/
+    └── benchmark_models.md
+├── CPI Analysis/
+    ├── cpi_granular_analysis.Rmd
+    ├── cpi_granular_analysis_files/
+    ├── inflation_by_income.md
+    ├── inflation_by_income.Rmd
+    └── inflation_by_income_files/
+  ├── Financial Markets Analysis/
+    ├── bond_auctions.md
+    ├── net_flows_analysis.md
+    ├── yield_curve.md
+    ├── yield_curve_continuous.md
+    ├── yield_curve_last_30_days.md
+    └── yield_curve_united_states.md
+├── Household Stress Analysis/
+    ├── credit.R
+    └── lorenz_gini.R
+├── International Economics Analysis/
+    ├── international_trade.md
+    └── trade_by_province.Rmd
+├── Labour Analysis/
+    ├── beveridge_plus.R
+    └── beveridge_short_yoy.R
+├── Forecasting Models/
+    ├── Data/
+    ├── Direct VAR/
+    |   ├── initialize_1.R
+    |   ├── data_collection_2.R
+    |   ├── data_cleaning_3a.R
+    |   ├── variable_selection_3b.R - unfinished
+    |   ├── var_model_4a.R
+    |   ├── cross_validation_4b.R
+    │   ├── var_forecast_5.R
+    │   └── data_visualization_6.R
+    ├── Indirect VAR/
+    │   └── Monthly_CPI_GDP_Forecasts.Rmd
+    └── Indirect FAVAR/
+        ├── initialization_1.R
+        ├── data_collection_2.R
+        ├── clean_data_3.R
+        ├── pca_4.R
+        └── favar_indirect.R
 
-Benchmark Forecasting Models
-- benchmark_models.md
-  - Collects Statistics Canada data;
-  - Imputes and transform the frequency of data;
-  - Splices short data series';
-  - Applies seasonal differences where applicable;
-  - Formats data sets for cross-validation;
-  - Fits naive, simple AR, and intuitive VAR models;
-  - Checks each model for stability;
-  - Forecasts each model at each cross-validation subset;
-  - Computes error metrics for each model, and;
-  - Visualizes these benchmark forecasts.
+```
 
-CPI Analysis
-- cpi_granular_analysis.html
-  - Unfortunately the use of the R package plotly to create an interactive plot
-    does not allow the file to render.
-- cpi_granular_analysis.Rmd
-  - Collect inflation data from Statistics Canada;
-  - Partitions CPI data into relevant data hierarchies;
-  - Filters out irrelevant data;
-  - Maps historical CPI weights and rates to each other at various hierarchical 
-    levels, and;
-  - Visualizes the contribution to CPI by product group and the variation within
-    each product group.
-- cpi_granular_analysis_files/
-  - Contains graphs printed in cpi_granular_analysis.html.
-- inflation_by_income.md
-  - Collects Statistics Canada data from the "Distribution of household economic 
-    accounts, income, consumption and savings" and the "Consumer Price Index" 
-    tables;
-  - Filters out irrelevant data from data sets;
-  - Transforms and joins data sets that use different schemas;
-  - Calculates and visualizes the effective year-over-year percent change in CPI 
-    relative to income by income quintile and across a variety of consumer 
-    product groups.
-  - Calculates and visualizes the same metric as above, except for adjusted
-    levels of income and spending per income quintile, which accounts for 
-    government subsidization.
-- inflation_by_income.Rmd
-  - Unrendered file.
-- inflation_by_income_files/
-  - Contains graphs printed in inflation_by_income.md.
+> **File conventions**
+  > - `.md` — Rendered, annotated analysis scripts
+> - `.Rmd` — Unrendered R Markdown source
+> - `unnamed-chunk-##-#.png` — Individual plots printed within `.md` files
 
-Financial Markets Analysis
-- bond_auctions.md
-  - Collects, transforms, and visualizes bond auction data to provide a 
-    time-series outlook on a variety of government securities.
-- net_flows_analysis.md
-  - Collects and visualizes net capital flows into/out of Canada.
-- yield_curve.md
-  - Visualizes the Canadian yield curve at a variety of time horizons, indicating how it moves.
-- yield_curve_continuous.md
-  - Visualizes the Canadian yield curve at the long term, indicating how it moves.
-- yield_curve_last_30_days.md
- - Visualizes the Canadian yield curve at at the short term, indicating how it moves.
-- yield_curve_united_states.md
-  - Visualizes the United States yield curve over time, indicating how it moves.
+---
+  
+  Analyses
+  
+  Benchmark Forecasting Models
+  `benchmark_models.md`
 
-Household Stress Analysis - unfinished and to be merged with CPI Analysis
-- credit.R
-- lorenz_gini.R
+Establishes a forecasting baseline for the Canadian economy. The script collects Statistics Canada data, imputes missing values, adjusts data frequency, splices short series, applies seasonal differencing where appropriate, and formats data for cross-validation. Naive, simple AR, and intuitive VAR models are fit, checked for stability, and evaluated against cross-validation subsets using standard error metrics.
 
-International Economics Analysis
-- international_trade.md
-  - Collects, transforms, and visualizes Canadian principal trading partner data
-    to analyze trade relationships by region and trade in aggreagate.
-- trade_by_province.Rmd
-  - Collects, transforms, and visualizes international trade by Canadian province
-    data using geospatial data to map a those trade values to Canadian provinces visually.
+---
+  
+  CPI Analysis
+  
+  **`cpi_granular_analysis.Rmd`** — Collects Statistics Canada inflation data and partitions it into hierarchical product groups. Maps historical CPI weights and rates across hierarchy levels, and visualizes contributions to headline CPI by product group as well as within-group variation.
 
-Labour Analysis
-- beveridge_plus.R
-- beveridge_short_yoy.R
+> Note: This file renders an interactive Plotly chart, which prevents the `.html` output from displaying correctly in GitHub's viewer. Use the `.Rmd` source directly.
 
-Forecasting Models
-- Data
-  - Contains a dated monthly US GDP CSV.
-- Direct VAR
-  - Uses a VAR to forecast Canadian CPI and GDP growth at a quarterly frequency.
-- Indirect VAR
-  - Monthly_CPI_GDP_Forecasts.Rmd
-    - Uses a monthly VARX model to forecast Canadian CPI and GDP growth, among other 
-      macroeconomic variables.
-    - initialize_1.R
-    - data_collection_2.R
-    - data_cleaning_3a.R
-    - var_model_4a.R
-    - cross_validation_4b.R
-    - var_forecast_5.R
-    - data_visualization_6.R
-- Indirect FAVAR
-  - initialization_1.R
-  - data_collection_2.R
-  - clean_data_3.R
-  - pca_4.R (only need standardization from this script, that is, step 1. PCA 
-             truly occurs in favar_indirect.R.)
-  - favar_indirect.R
+**`inflation_by_income.md`** — Joins CPI data with Statistics Canada's *Distribution of Household Economic Accounts* table to calculate effective year-over-year CPI changes by income quintile across a range of product groups. A second set of estimates adjusts for government subsidization using modified income and spending levels.
 
-Other Files
-gdp_splice.R
-- A file to properly splice old and new Canadian GDP data sets, used in various files.
+---
+  
+  Financial Markets Analysis
+  
+  | File | Description |
+  |---|---|
+  | `bond_auctions.md` | Time-series analysis of Canadian government bond auction data across a range of securities |
+  | `net_flows_analysis.md` | Visualization of net capital flows into and out of Canada |
+  | `yield_curve.md` | Canadian yield curve across multiple time horizons |
+  | `yield_curve_continuous.md` | Long-run evolution of the Canadian yield curve |
+  | `yield_curve_last_30_days.md` | Short-run (30-day) movements of the Canadian yield curve |
+  | `yield_curve_united_states.md` | Historical evolution of the U.S. yield curve |
+  
+  ---
+  
+  Household Stress Analysis *(in progress — to be merged with CPI Analysis)*
+  
+  | File | Description |
+  |---|---|
+  | `credit.R` | Credit stress indicators |
+  | `lorenz_gini.R` | Lorenz curve and Gini coefficient estimation |
+  
+  ---
+  
+  International Economics Analysis
+  
+  **`international_trade.md`** — Collects and transforms Statistics Canada trade data to analyze Canadian export and import relationships by principal trading partner and region, in aggregate and over time.
+
+**`trade_by_province.Rmd`** — Maps international trade values to Canadian provinces using geospatial data, providing a visual breakdown of trade activity at the sub-national level.
+
+---
+  
+  Labour Analysis
+  
+  | File | Description |
+  |---|---|
+  | `beveridge_plus.R` | Extended Beveridge curve estimation |
+  | `beveridge_short_yoy.R` | Short-run, year-over-year Beveridge curve analysis |
+  
+  ---
+  
+  Forecasting Models
+  
+  Three model families are implemented, each progressively more complex.
+
+**Direct VAR** (`Direct VAR/`)
+Uses a quarterly VAR to directly forecast Canadian CPI and GDP growth.
+
+**Indirect VAR** (`Indirect VAR/`)
+Uses a monthly VARX to forecast Canadian CPI, GDP growth, and related macroeconomic variables. The pipeline is modular:
+  
+  | Script | Role |
+  |---|---|
+  | `initialize_1.R` | Environment setup |
+  | `data_collection_2.R` | Data retrieval |
+  | `data_cleaning_3a.R` | Cleaning and transformation |
+  | `var_model_4a.R` | Model specification and estimation |
+  | `cross_validation_4b.R` | Cross-validation |
+  | `var_forecast_5.R` | Forecasting |
+  | `data_visualization_6.R` | Output visualization |
+  
+  **Indirect FAVAR** (`Indirect FAVAR/`)
+Extends the VAR framework by incorporating latent factors extracted via PCA, following the Factor-Augmented VAR (FAVAR) approach. `pca_4.R` is only required for standardization; factor extraction and model estimation occur in `favar_indirect.R`.
+
+---
+  
+  Utilities
+  
+  **`gdp_splice.R`** — Splices legacy and current Statistics Canada GDP data series to construct a consistent long-run series. Used across multiple analyses.
+
+---
+  
+  ## Data Sources
+  
+  - Statistics Canada (CANSIM)
+  - Federal Reserve Economic Database (FRED)
+  - Capital IQ
+
+---
+  
+  ## Requirements
+  
+  - **R** (≥ 4.x recommended)
+- Key packages: `tidyverse`, `vars`, `forecast`, `cansim`, `plotly`, `sf` *(see individual scripts for full dependency lists)*
