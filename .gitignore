@@ -20,3 +20,7 @@ Direct FAVAR/
 FAVAR Setup and Old Files/
 rm/
 CPI Analysis/cpi_analysis_direct_level_extraction.Rmd
+max_forecast_iteration.R
+max_forecast_iteration_err.R
+max_multi_join.R
+max_multi_plot.R

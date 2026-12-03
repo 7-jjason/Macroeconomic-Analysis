@@ -46,16 +46,16 @@ library(readxl)
 library(MTS)
 
 # Load Functions
-source("../Functions/tsibble_cansim.R")
-source("../Functions/tsibble_fred.R")
-source("../Functions/calculate_mode.R")
-source("../Functions/max_multi_join.R")
-source("../Functions/max_multi_plot.R")
-source("../Functions/max_forecast_iteration.R")
-source("../Functions/fillGaps.R")
-source("../Functions/change_freq.R")
-source("../Functions/clean_beginning_v2.R")
-source("../Functions/clean_end_v2.R")
+source("../../Functions/tsibble_cansim.R")
+source("../../Functions/tsibble_fred.R")
+source("../../Functions/calculate_mode.R")
+source("../../Functions/max_multi_join.R")
+source("../../Functions/max_multi_plot.R")
+source("../../Functions/max_forecast_iteration.R")
+source("../../Functions/fillGaps.R")
+source("../../Functions/change_freq.R")
+source("../../Functions/clean_beginning_v2.R")
+source("../../Functions/clean_end_v2.R")
 ```
 
 # Collect Data
@@ -99,7 +99,8 @@ policy_target_d <- tsibble_cansim("v39079", name = "Target")
 
 ## Capital IQ 
 ```{r}
-us_gdp <- read_excel('Data/monthly_us_gdp_capital_iq.xlsx',
+us_gdp <- read_excel(# '../Data/monthly_us_gdp_capital_iq.xlsx',
+                     '../Data/MI_0826_August_US-Monthly-GDP-History-Data.xlsx',
                      sheet = "Data") |>
   select(
     date = `...1`,
@@ -129,7 +130,7 @@ us_gdp_fc_a <- tsibble_fred("GDPC1MD") |>
 
 # US Energy Information Administration
 # https://www.eia.gov/outlooks/steo/data/browser/#/?v=8&f=M&s=0&ctype=linechart&maptype=0
-wti_fc <- read.csv('Data/West_Texas_Intermediate_Crude_Oil_Spot_Price.csv',
+wti_fc <- read.csv('../Data/West_Texas_Intermediate_Crude_Oil_Spot_Price.csv',
                      col.names = c("date", "WTI Spot Price")) |>
   mutate(date = as.Date(paste0("01 ", date), format = "%d %b %Y"),
          id = row_number()) |>
@@ -163,6 +164,7 @@ ten_year <- change_freq(ten_year_w, date, `10yr CDN Bond`, 12, "mode")
 ```
 
 Although temporal disaggregation is typically not a suitable method because it changes the pattern inherent to the data, the forecast for US GDP is just a linear trend.
+We should not use this because (1) it's not a proper conversion and (2) we already have a monthly US GDP dataset from Capital IQ that can be collected freely.
 ```{r}
 ### Annually to Monthly ###
 us_gdp_fc_td <- td(us_gdp_fc_a$`US GDP` ~ 1,
@@ -170,7 +172,7 @@ us_gdp_fc_td <- td(us_gdp_fc_a$`US GDP` ~ 1,
                    method = "denton-cholette",
                    conversion = "first")
 us_gdp_fc <- predict(us_gdp_fc_td)
-us_gdp_fc <- tsibble(
+us_gdpus_gdp_fc <- tsibble(
   date = seq.Date(ymd("2025-01-01"),
                   ymd("2028-12-01"),
                   by = "1 month"),
@@ -229,6 +231,7 @@ ggplot() +
 ```
 
 ## Find RGDP Conversion Ratio
+I should definitely back out the actual calculations and then apply the more recent base year to the older data
 ```{r}
 gdp_ratio <- full_join(gdp_m, gdp_arch, by = "date") |>
   na.omit() |>
@@ -272,7 +275,7 @@ master_raw <- multi_join(
   three_month,
   ten_year,
   yield_spread,
-  # us_gdp,
+  us_gdp,
   wti |> select(-WTI),
   exch
 ) |>
@@ -300,7 +303,7 @@ master <- mutate(master_raw,
   # full_join(tech_index) # `Market Cap. / Total Revenue` 
 multi_plot(master)
 ```
-The variables which are transformed above impove towards stationary variables, however, they do not meet the criteria of "weak stationarity". Although this does not meet the criteria of "weak stationarity", I proceed anyways as I am more interested in model stability as a standard. However, to improve the stationary quality of these variables, 
+The variables which are transformed above impove towards stationary variables, however, they do not meet the criteria of "weak stationarity". Although this does not meet the criteria of "weak stationarity", I proceed anyways as I am more interested in model stability as a standard. I could use univariate unit root tests.
 
 ```{r, fig.height=8}
 
@@ -370,6 +373,7 @@ Because the PACF's are displaying significant lags at months 1, 2, and 12 consis
 
 The ACF shows overall patterns (trend and seasonality) and is used for identifying the order of an MA process.
 Represents the overall correlation structure of the time series.
+The ACF, however, cannot be used because it is inherently backward-looking.
 ```{r}
 autoplot(ACF(master_raw, vars = GDP)) 
 autoplot(ACF(master, vars = GDP))
@@ -411,7 +415,7 @@ autoplot(ACF(master_raw, vars = `CAD/USD Exchange Rate`))
 autoplot(ACF(master, vars = `CAD/USD Exchange Rate`))
 autoplot(ACF(test, vars = `CAD/USD Exchange Rate`))
 ```
-Due to the consistent significant lags at multiples of 12 months in the seasonally and first differenced data set, we can use a seasonal moving average of order 1 {ARIMA(p,d,q)(P,D,Q)m, where uppercase are seasonal AR,I,MA, and m = seasonal period (12 for monthly)} to correlate this period's error and the error from the same period last year. As we have already first and seasonally differenced the data(d = 1, D = 1), this is taken care of and is not needed to be included within the SARIMAX model itself. However, we do need to add a MA = q = 1 and SMA = Q = 1 because of significant lags at 1 and 12 months, respectively. However, as MA and SMA are backward looking, adding either MA or SMA would be counterintuitive to forecasting forward.
+
 
 ```{r}
 master_seas_diff <- master
@@ -483,16 +487,16 @@ View(results_df)
 ```{r}
 # set dates
 date.est.start <- "1993-01-01"
-date.est.end <- "2025-06-01"
-date.fc.start <- "2025-07-01"
-date.fc.end <- "2028-12-01"
+date.est.end <- "2026-06-01"
+date.fc.start <- "2026-07-01"
+date.fc.end <- "2026-12-01"
 
 # define window for time series
 master.est <- filter_index(master, date.est.start ~ date.est.end)
 tail(master.est)
 
 master.fc <- filter_index(master, date.fc.start ~ date.fc.end) 
-h <- 41
+h <- length(seq(from = as.Date(date.fc.start), to = as.Date(date.fc.end), by = "month")) - 1
 master.fc <- append_row(master.fc, h - nrow(master.fc)) 
 tail(master.fc)
 
@@ -505,7 +509,7 @@ end_target <- tail(master_raw, 11) |>
   select(date, Target) |>
   as_tsibble()
 end_wti <- tail(master_raw, 11) |>
-  select(date, WTI)
+  select(date, `WTI Index`)
 # end_gdp <- tail(master.est$`US GDP`, 4) 
 
 # Create date sequence
@@ -573,8 +577,8 @@ var.mod.cv <- master.stretched |>
                       Target, # target makes it jagged
                       # `Market Cap. / Total Revenue`
                     ) ~ 
-                      AR(2) +
-                      xreg(`WTI Index`)
+                      AR(2) 
+                      #xreg(`WTI Index`)
                     ))
 
 var_01_cv <- forecast(var.mod.cv, h = h)
